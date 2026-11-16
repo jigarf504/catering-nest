@@ -1,0 +1,26 @@
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
+import { Role } from '@prisma/client';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { CreateMenuDto } from './dto/create-menu.dto';
+import { UpdateMenuDto } from './dto/update-menu.dto';
+import { MenusService } from './menus.service';
+
+@Controller('api/menus')
+export class MenusController {
+    constructor(private readonly menus: MenusService) {}
+
+    @Post() @Roles(Role.ADMIN) @HttpCode(HttpStatus.CREATED)
+    create(@Body() dto: CreateMenuDto) { return this.menus.create(dto); }
+
+    @Get() @HttpCode(HttpStatus.OK)
+    findAll() { return this.menus.findAll(); }
+
+    @Get(':id') @HttpCode(HttpStatus.OK)
+    findOne(@Param('id') id: string) { return this.menus.findOne(id); }
+
+    @Patch(':id') @Roles(Role.ADMIN) @HttpCode(HttpStatus.OK)
+    update(@Param('id') id: string, @Body() dto: UpdateMenuDto) { return this.menus.update(id, dto); }
+
+    @Delete(':id') @Roles(Role.ADMIN) @HttpCode(HttpStatus.OK)
+    remove(@Param('id') id: string) { return this.menus.remove(id); }
+}

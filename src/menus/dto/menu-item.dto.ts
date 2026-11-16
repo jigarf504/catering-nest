@@ -1,0 +1,19 @@
+import { IsMongoId, IsOptional, IsString, MaxLength } from 'class-validator';
+
+export class MenuItemDto {
+    @IsMongoId()
+    category_id: string;
+
+    @IsOptional()
+    @IsMongoId()
+    subcategory_id?: string;
+
+    // Accept the spelling used by older clients while storing the canonical field.
+    @IsOptional()
+    @IsMongoId()
+    subtegory_id?: string;
+
+    @IsString()
+    @MaxLength(500)
+    description: string;
+}
