@@ -141,11 +141,47 @@ export class OrderService {
     /**
      * Return all orders (newest first) with items + payments.
      */
-    async findAll() {
-        return this.prisma.order.findMany({
+    async findAll(query: { page?: string; limit?: string; search?: string; type?: string } = {}) {
+        const include = { items: true, payments: true, customer: true };
+        if (!query.page && !query.limit && !query.search && !query.type) {
+            return this.prisma.order.findMany({ orderBy: { createdAt: 'desc' }, include });
+        }
+
+        const allowedLimits = [5, 10, 20, 50, 100];
+        const requestedLimit = Number(query.limit ?? 10);
+        const limit = allowedLimits.includes(requestedLimit) ? requestedLimit : 10;
+        const requestedPage = Number(query.page ?? 1);
+        const safePage = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+        const search = query.search?.trim();
+        const where: any = {};
+        if (query.type === 'quotation') where.order_type = query.type;
+        if (query.type === 'order') where.AND = [{ OR: [{ order_type: 'order' }, { order_type: null }] }];
+        if (search) {
+            where.OR = [
+                { invoiceNumber: { contains: search, mode: 'insensitive' } },
+                { customerName: { contains: search, mode: 'insensitive' } },
+                { customer: { is: { name: { contains: search, mode: 'insensitive' } } } },
+                { customer: { is: { customer_id: { contains: search, mode: 'insensitive' } } } },
+                { mobile: { contains: search, mode: 'insensitive' } },
+                { mobile2: { contains: search, mode: 'insensitive' } },
+            ];
+            const statusSearch = search.toUpperCase().replace(/[\\s-]+/g, '_');
+            if (Object.values(OrderStatus).includes(statusSearch as OrderStatus)) {
+                where.OR.push({ status: statusSearch as OrderStatus });
+            }
+        }
+
+        const total = await this.prisma.order.count({ where });
+        const totalPages = Math.ceil(total / limit);
+        const page = totalPages ? Math.min(safePage, totalPages) : 1;
+        const data = await this.prisma.order.findMany({
+            where,
             orderBy: { createdAt: 'desc' },
-            include: { items: true, payments: true, customer: true },
+            skip: (page - 1) * limit,
+            take: limit,
+            include,
         });
+        return { data, total, page, limit, totalPages };
     }
 
     /**

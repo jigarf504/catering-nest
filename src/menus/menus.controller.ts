@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateMenuDto } from './dto/create-menu.dto';
@@ -13,7 +13,9 @@ export class MenusController {
     create(@Body() dto: CreateMenuDto) { return this.menus.create(dto); }
 
     @Get() @HttpCode(HttpStatus.OK)
-    findAll() { return this.menus.findAll(); }
+    findAll(@Query('page') page?: string, @Query('limit') limit?: string, @Query('search') search?: string) {
+        return this.menus.findAll({ page, limit, search });
+    }
 
     @Get(':id') @HttpCode(HttpStatus.OK)
     findOne(@Param('id') id: string) { return this.menus.findOne(id); }

@@ -65,10 +65,32 @@ export class CustomersService {
     /**
      * Return all customers ordered by creation date (newest first).
      */
-    async findAll() {
-        return this.prisma.customer.findMany({
-            orderBy: { createdAt: 'desc' },
+    async findAll(query: { page?: string; limit?: string; search?: string } = {}) {
+        if (!query.page && !query.limit && !query.search) {
+            return this.prisma.customer.findMany({ orderBy: { createdAt: 'desc' } });
+        }
+        const allowedLimits = [5, 10, 20, 50, 100];
+        const requestedLimit = Number(query.limit ?? 10);
+        const limit = allowedLimits.includes(requestedLimit) ? requestedLimit : 10;
+        const requestedPage = Number(query.page ?? 1);
+        const safePage = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+        const search = query.search?.trim();
+        const where = search ? {
+            OR: [
+                { customer_id: { contains: search } },
+                { name: { contains: search } },
+                { mobile_number: { contains: search } },
+                { mobile_number_2: { contains: search } },
+                { address: { contains: search } },
+            ],
+        } : {};
+        const total = await this.prisma.customer.count({ where });
+        const totalPages = Math.ceil(total / limit);
+        const page = totalPages ? Math.min(safePage, totalPages) : 1;
+        const data = await this.prisma.customer.findMany({
+            where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit,
         });
+        return { data, total, page, limit, totalPages };
     }
 
     /**

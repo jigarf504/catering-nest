@@ -27,8 +27,38 @@ export class MenusService {
         });
     }
 
-    findAll() {
-        return this.prisma.menu.findMany({ orderBy: { createdAt: 'desc' }, include: { menu_items: true } });
+    async findAll(query: { page?: string; limit?: string; search?: string } = {}) {
+        const include = { menu_items: true };
+        if (!query.page && !query.limit && !query.search) {
+            return this.prisma.menu.findMany({ orderBy: { createdAt: 'desc' }, include });
+        }
+
+        const allowedLimits = [5, 10, 20, 50, 100];
+        const requestedLimit = Number(query.limit ?? 10);
+        const limit = allowedLimits.includes(requestedLimit) ? requestedLimit : 10;
+        const requestedPage = Number(query.page ?? 1);
+        const safePage = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+        const search = query.search?.trim();
+        const where: any = search ? {
+            OR: [
+                { menu_code: { contains: search, mode: 'insensitive' } },
+                { name: { contains: search, mode: 'insensitive' } },
+                { mobile: { contains: search, mode: 'insensitive' } },
+                { address: { contains: search, mode: 'insensitive' } },
+                { menu_items: { some: { description: { contains: search, mode: 'insensitive' } } } },
+            ],
+        } : {};
+        const total = await this.prisma.menu.count({ where });
+        const totalPages = Math.ceil(total / limit);
+        const page = totalPages ? Math.min(safePage, totalPages) : 1;
+        const data = await this.prisma.menu.findMany({
+            where,
+            orderBy: { createdAt: 'desc' },
+            skip: (page - 1) * limit,
+            take: limit,
+            include,
+        });
+        return { data, total, page, limit, totalPages };
     }
 
     async findOne(id: string) {

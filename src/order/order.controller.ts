@@ -8,6 +8,7 @@ import {
     Delete,
     HttpCode,
     HttpStatus,
+    Query,
 } from '@nestjs/common';
 import { OrderService } from './order.service';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -37,8 +38,13 @@ export class OrderController {
      */
     @Get()
     @HttpCode(HttpStatus.OK)
-    findAll() {
-        return this.orderService.findAll();
+    findAll(
+        @Query('page') page?: string,
+        @Query('limit') limit?: string,
+        @Query('search') search?: string,
+        @Query('type') type?: string,
+    ) {
+        return this.orderService.findAll({ page, limit, search, type });
     }
 
     /**
