@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="gu">
+<head>
+  <meta charset="utf-8" />
+  <title>{{title}}</title>
+  <style>{{{styles}}}</style>
+</head>
+<body>
+  <img class="letterhead" src="{{bannerDataUri}}" alt="Jay Bhagwati Caterers letterhead" />
+  <div class="header-text">{{headerText}}</div>
+  <main>
+    <div class="document-title">
+      <div><p class="eyebrow">Menu plan</p><h1>{{menuCode}} - {{menuName}}</h1></div>
+      <div class="document-meta"><strong>{{menuDate}}</strong></div>
+    </div>
+    <section class="customer">
+      <h2>Event details</h2><p class="customer-name">{{menuName}}</p>
+      <p>{{mobile}}{{#if mobile2}} · {{mobile2}}{{/if}}</p><p>{{address}}</p>
+      {{#if linkedOrder}}<p class="muted">Linked {{linkedOrder}}</p>{{/if}}
+    </section>
+    {{#if categories.length}}
+      {{#each categories}}
+        <section class="category">
+          <h2>{{name}} <span class="muted">({{count}} {{itemLabel}})</span></h2>
+          <table><thead><tr><th>Item</th><th>Description</th></tr></thead>
+            <tbody>{{#each items}}<tr><td>{{name}}</td><td>{{description}}</td></tr>{{/each}}</tbody>
+          </table>
+        </section>
+      {{/each}}
+    {{else}}
+      <p class="empty">No menu items</p>
+    {{/if}}
+    {{#if terms.length}}
+      <section><h2>Terms &amp; Conditions</h2><ol>{{#each terms}}<li>{{this}}</li>{{/each}}</ol></section>
+    {{/if}}
+  </main>
+</body>
+</html>

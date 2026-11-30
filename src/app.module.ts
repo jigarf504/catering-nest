@@ -12,6 +12,7 @@ import { RolesGuard } from './auth/guards/roles.guard';
 import { CustomersModule } from './customers/customers.module';
 import { MenusModule } from './menus/menus.module';
 import { TermsAndConditionsModule } from './terms-and-conditions/terms-and-conditions.module';
+import { PdfModule } from './pdf/pdf.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { TermsAndConditionsModule } from './terms-and-conditions/terms-and-condi
     CustomersModule,
     MenusModule,
     TermsAndConditionsModule,
+    PdfModule,
   ],
   providers: [
     // Global JWT guard — all routes require auth by default
