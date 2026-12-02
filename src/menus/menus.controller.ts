@@ -13,8 +13,8 @@ export class MenusController {
     create(@Body() dto: CreateMenuDto) { return this.menus.create(dto); }
 
     @Get() @HttpCode(HttpStatus.OK)
-    findAll(@Query('page') page?: string, @Query('limit') limit?: string, @Query('search') search?: string) {
-        return this.menus.findAll({ page, limit, search });
+    findAll(@Query('page') page?: string, @Query('limit') limit?: string, @Query('search') search?: string, @Query('order_id') order_id?: string) {
+        return this.menus.findAll({ page, limit, search, order_id });
     }
 
     @Get(':id') @HttpCode(HttpStatus.OK)

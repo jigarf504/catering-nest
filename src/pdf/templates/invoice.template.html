@@ -1,17 +1,26 @@
 <!doctype html>
 <html lang="gu">
+
 <head>
   <meta charset="utf-8" />
   <title>{{title}} {{invoiceNumber}}</title>
-  <style>{{{styles}}}</style>
+  <style>
+   {{style}}
+  </style>
 </head>
+
 <body>
   <img class="letterhead" src="{{bannerDataUri}}" alt="Jay Bhagwati Caterers letterhead" />
   <div class="header-text">{{headerText}}</div>
   <main>
     <div class="document-title">
-      <div><p class="eyebrow">{{title}}</p><h1>{{invoiceNumber}}</h1></div>
-      <div class="document-meta"><strong>{{status}}</strong><p>{{documentDate}}</p></div>
+      <div>
+        <p class="eyebrow">{{title}}</p>
+        <h1>{{invoiceNumber}}</h1>
+      </div>
+      <div class="document-meta"><strong>{{status}}</strong>
+        <p>{{documentDate}}</p>
+      </div>
     </div>
     <section class="customer">
       <h2>Customer details</h2>
@@ -22,36 +31,91 @@
     <section>
       <h2>Items</h2>
       <table>
-        <thead><tr><th>Description</th><th class="right">Qty</th><th class="right">Rate</th><th class="right">Amount</th></tr></thead>
+        <thead>
+          <tr>
+            <th>Description</th>
+            <th class="right">Qty</th>
+            <th class="right">Rate</th>
+            <th class="right">Amount</th>
+          </tr>
+        </thead>
         <tbody>
           {{#if items.length}}
-            {{#each items}}
-              <tr><td>{{description}}</td><td class="right">{{qty}}</td><td class="right">{{rate}}</td><td class="right">{{amount}}</td></tr>
-            {{/each}}
+          {{#each items}}
+          <tr>
+            <td>{{description}}</td>
+            <td class="right">{{qty}}</td>
+            <td class="right">{{rate}}</td>
+            <td class="right">{{amount}}</td>
+          </tr>
+          {{/each}}
           {{else}}
-            <tr><td colspan="4" class="empty">No line items</td></tr>
+          <tr>
+            <td colspan="4" class="empty">No line items</td>
+          </tr>
           {{/if}}
         </tbody>
       </table>
     </section>
-    <table class="totals"><tbody>
-      <tr><td>Subtotal</td><td class="right">{{subTotal}}</td></tr>
-      <tr><td>CGST</td><td class="right">{{cgst}}</td></tr>
-      <tr><td>SGST</td><td class="right">{{sgst}}</td></tr>
-      <tr class="total"><td>Total</td><td class="right">{{total}}</td></tr>
-      <tr><td>Advance</td><td class="right">{{advance}}</td></tr>
-      <tr><td>Paid</td><td class="right">{{paid}}</td></tr>
-      <tr class="total"><td>Balance</td><td class="right">{{balance}}</td></tr>
-    </tbody></table>
+    <table class="totals">
+      <tbody>
+        <tr>
+          <td>Subtotal</td>
+          <td class="right">{{subTotal}}</td>
+        </tr>
+        <tr>
+          <td>CGST</td>
+          <td class="right">{{cgst}}</td>
+        </tr>
+        <tr>
+          <td>SGST</td>
+          <td class="right">{{sgst}}</td>
+        </tr>
+        <tr class="total">
+          <td>Total</td>
+          <td class="right">{{total}}</td>
+        </tr>
+        <tr>
+          <td>Advance</td>
+          <td class="right">{{advance}}</td>
+        </tr>
+        <tr>
+          <td>Paid</td>
+          <td class="right">{{paid}}</td>
+        </tr>
+        <tr class="total">
+          <td>Balance</td>
+          <td class="right">{{balance}}</td>
+        </tr>
+      </tbody>
+    </table>
     {{#if payments.length}}
-      <section><h2>Payments</h2><table>
-        <thead><tr><th>Method</th><th>Date</th><th class="right">Amount</th></tr></thead>
-        <tbody>{{#each payments}}<tr><td>{{mode}}{{#if note}}<div class="muted">{{note}}</div>{{/if}}</td><td>{{date}}</td><td class="right">{{amount}}</td></tr>{{/each}}</tbody>
-      </table></section>
+    <section>
+      <h2>Payments</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Method</th>
+            <th>Date</th>
+            <th class="right">Amount</th>
+          </tr>
+        </thead>
+        <tbody>{{#each payments}}<tr>
+            <td>{{mode}}{{#if note}}<div class="muted">{{note}}</div>{{/if}}</td>
+            <td>{{date}}</td>
+            <td class="right">{{amount}}</td>
+          </tr>{{/each}}</tbody>
+      </table>
+    </section>
     {{/if}}
     {{#if history.length}}
-      <section><h2>History</h2><ol>{{#each history}}<li><strong>{{action}}</strong> - {{description}} <span class="muted">({{date}})</span></li>{{/each}}</ol></section>
+    <section>
+      <h2>History</h2>
+      <ol>{{#each history}}<li><strong>{{action}}</strong> - {{description}} <span class="muted">({{date}})</span></li>
+        {{/each}}</ol>
+    </section>
     {{/if}}
   </main>
 </body>
+
 </html>

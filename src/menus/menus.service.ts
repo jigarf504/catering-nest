@@ -27,10 +27,11 @@ export class MenusService {
         });
     }
 
-    async findAll(query: { page?: string; limit?: string; search?: string } = {}) {
+    async findAll(query: { page?: string; limit?: string; search?: string; order_id?: string } = {}) {
         const include = { menu_items: true };
-        if (!query.page && !query.limit && !query.search) {
-            return this.prisma.menu.findMany({ orderBy: { createdAt: 'desc' }, include });
+        if (!query.page && !query.limit && !query.search && !query.order_id) {
+            const menus = await this.prisma.menu.findMany({ orderBy: { createdAt: 'desc' }, include });
+            return this.addMenuItemLabels(menus);
         }
 
         const allowedLimits = [5, 10, 20, 50, 100];
@@ -39,7 +40,9 @@ export class MenusService {
         const requestedPage = Number(query.page ?? 1);
         const safePage = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
         const search = query.search?.trim();
-        const where: any = search ? {
+        const where: any = {
+            ...(query.order_id ? { order_id: query.order_id } : {}),
+            ...(search ? {
             OR: [
                 { menu_code: { contains: search, mode: 'insensitive' } },
                 { name: { contains: search, mode: 'insensitive' } },
@@ -47,7 +50,12 @@ export class MenusService {
                 { address: { contains: search, mode: 'insensitive' } },
                 { menu_items: { some: { description: { contains: search, mode: 'insensitive' } } } },
             ],
-        } : {};
+            } : {}),
+        };
+        if (query.order_id && !query.page && !query.limit) {
+            const menus = await this.prisma.menu.findMany({ where, orderBy: { createdAt: 'desc' }, include });
+            return this.addMenuItemLabels(menus);
+        }
         const total = await this.prisma.menu.count({ where });
         const totalPages = Math.ceil(total / limit);
         const page = totalPages ? Math.min(safePage, totalPages) : 1;
@@ -58,14 +66,35 @@ export class MenusService {
             take: limit,
             include,
         });
-        return { data, total, page, limit, totalPages };
+        return { data: await this.addMenuItemLabels(data), total, page, limit, totalPages };
+    }
+
+    private async addMenuItemLabels<T extends { menu_items: Array<{ category_id: string; subcategory_id: string }> }>(menus: T[]) {
+        const categoryIds = [...new Set(menus.flatMap((menu) => menu.menu_items.map((item) => item.category_id)))];
+        const subcategoryIds = [...new Set(menus.flatMap((menu) => menu.menu_items.map((item) => item.subcategory_id)))];
+        const [categories, subcategories] = await Promise.all([
+            categoryIds.length ? this.prisma.category.findMany({ where: { id: { in: categoryIds } }, select: { id: true, name: true, name_en: true } }) : [],
+            subcategoryIds.length ? this.prisma.subCategory.findMany({ where: { id: { in: subcategoryIds } }, select: { id: true, name: true, name_en: true } }) : [],
+        ]);
+        const categoryById = new Map(categories.map((category) => [category.id, category]));
+        const subcategoryById = new Map(subcategories.map((subcategory) => [subcategory.id, subcategory]));
+
+        return menus.map((menu) => ({
+            ...menu,
+            menu_items: menu.menu_items.map((item) => ({
+                ...item,
+                category_name: categoryById.get(item.category_id)?.name_en || categoryById.get(item.category_id)?.name || 'Uncategorized',
+                subcategory_name: subcategoryById.get(item.subcategory_id)?.name_en || subcategoryById.get(item.subcategory_id)?.name || 'Other',
+            })),
+        }));
     }
 
     async findOne(id: string) {
         this.validateObjectId(id);
         const menu = await this.prisma.menu.findUnique({ where: { id }, include: { menu_items: true } });
         if (!menu) throw new NotFoundException(`Menu "${id}" not found`);
-        return menu;
+        const customer = await this.prisma.customer.findUnique({ where: { id: menu.customer_id }, select: { name: true } });
+        return { ...menu, customer };
     }
 
     async update(id: string, dto: UpdateMenuDto) {

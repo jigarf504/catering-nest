@@ -78,6 +78,7 @@ export class PdfService {
     this.validateId(id);
     const menu = await this.prisma.menu.findUnique({ where: { id }, include: { menu_items: true } });
     if (!menu) throw new NotFoundException(`Menu "${id}" not found`);
+    const customer = await this.prisma.customer.findUnique({ where: { id: menu.customer_id }, select: { name: true } });
 
     const categoryIds = [...new Set(menu.menu_items.map((item) => item.category_id))];
     const subcategoryIds = [...new Set(menu.menu_items.map((item) => item.subcategory_id))];
@@ -93,11 +94,14 @@ export class PdfService {
     for (const item of menu.menu_items) {
       grouped.set(item.category_id, [...(grouped.get(item.category_id) || []), item]);
     }
+    const menuDateTime = this.eventDateTime(menu.date);
     const html = await this.renderTemplate('menu.template.html', {
       title: `Menu ${menu.menu_code}`,
       menuCode: menu.menu_code,
       menuName: menu.name,
-      menuDate: this.date(menu.date),
+      customerName: customer?.name || menu.name,
+      menuDate: menuDateTime.date,
+      menuTime: menuDateTime.time,
       mobile: menu.mobile,
       mobile2: menu.mobile2,
       address: menu.address,
@@ -245,6 +249,20 @@ export class PdfService {
 
   private date(value: Date | string | null | undefined) {
     return value ? new Date(value).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
+  }
+
+  private eventDateTime(value: Date | string) {
+    const date = new Date(value);
+    const isLegacyDateOnly = date.getUTCHours() === 0 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0;
+    return {
+      date: date.toLocaleDateString('en-IN', {
+        year: 'numeric', month: 'short', day: 'numeric',
+        timeZone: isLegacyDateOnly ? 'UTC' : 'Asia/Kolkata',
+      }),
+      time: isLegacyDateOnly
+        ? '00:00'
+        : date.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }),
+    };
   }
 
   private money(value: unknown) {

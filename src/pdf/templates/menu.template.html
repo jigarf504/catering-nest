@@ -11,10 +11,10 @@
   <main>
     <div class="document-title">
       <div><p class="eyebrow">Menu plan</p><h1>{{menuCode}} - {{menuName}}</h1></div>
-      <div class="document-meta"><strong>{{menuDate}}</strong></div>
+      <div class="document-meta"><strong>{{menuDate}}</strong><p>{{menuTime}}</p></div>
     </div>
     <section class="customer">
-      <h2>Event details</h2><p class="customer-name">{{menuName}}</p>
+      <h2>Event details</h2><p class="customer-name">{{customerName}}</p><p class="muted">{{menuName}}</p>
       <p>{{mobile}}{{#if mobile2}} · {{mobile2}}{{/if}}</p><p>{{address}}</p>
       {{#if linkedOrder}}<p class="muted">Linked {{linkedOrder}}</p>{{/if}}
     </section>
