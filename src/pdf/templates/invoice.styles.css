@@ -15,3 +15,77 @@ th { background: #f4f4f4; color: #444; font-size: 9px; text-transform: uppercase
 .category h2 { border-bottom: 1px solid #bbb; padding-bottom: 4px; } ol { padding-left: 20px; } li { margin: 4px 0; }
 .empty { color: #666; padding: 10px 0; }
 @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* Letterhead Header Styles */
+.letterhead-header {
+  text-align: center;
+  border-bottom: 2px solid #d9381e;
+  padding-bottom: 12px;
+  margin-bottom: 20px;
+  font-family: "Nirmala UI", "Noto Sans Gujarati", Arial, sans-serif;
+  break-inside: avoid;
+}
+
+.header-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  font-size: 13px;
+  color: #333;
+  margin-bottom: 6px;
+}
+
+.blessings {
+  font-size: 11px;
+  color: #b71c1c;
+  margin-bottom: 4px;
+}
+
+.names-block,
+.phones-block {
+  text-align: left;
+  line-height: 1.4;
+}
+
+.phones-block {
+  text-align: right;
+  font-weight: bold;
+}
+
+.brand-title {
+  color: #d9381e;
+  font-size: 32px;
+  font-weight: 800;
+  margin: 4px 0 0 0;
+  line-height: 1.1;
+}
+
+.brand-subtitle {
+  color: #d9381e;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: right;
+  margin: 2px 10% 8px 0;
+}
+
+.tagline-banner {
+  background-color: #d9381e;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 6px;
+  margin: 6px 0;
+  display: inline-block;
+  width: 96%;
+}
+
+.address-box {
+  border: 1px solid #d9381e;
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #222;
+  margin-top: 6px;
+}

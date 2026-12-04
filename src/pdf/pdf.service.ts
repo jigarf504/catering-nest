@@ -10,7 +10,6 @@ import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { PrismaService } from '../prisma/prisma.service';
 
-const HEADER_TEXT = 'જય ભગવતી કેટર્સ | & લાઈવ ઇવેન્ટ | M. 98250 72361 | M. 98795 72361';
 const execFileAsync = promisify(execFile);
 
 @Injectable()
@@ -127,37 +126,25 @@ export class PdfService {
   }
 
   private async renderTemplate(templateName: string, data: Record<string, unknown>) {
-    const templatePath = this.findAssetPath('templates', templateName);
-    const stylesheetPath = this.findAssetPath('templates', 'invoice.styles.css');
-    const bannerPath = this.findAssetPath('assets', 'catering-letterhead.png');
-    if (!templatePath || !stylesheetPath || !bannerPath) {
-      throw new ServiceUnavailableException('PDF templates or the catering letterhead are missing from the backend build.');
+    const templatePath = this.findAssetPath(templateName);
+    const stylesheetPath = this.findAssetPath('invoice.styles.css');
+    if (!templatePath || !stylesheetPath) {
+      throw new ServiceUnavailableException('PDF templates or their stylesheet are missing from the backend build.');
     }
 
-    const [templateSource, styles, banner] = await Promise.all([
+    const [templateSource, styles] = await Promise.all([
       readFile(templatePath, 'utf8'),
       readFile(stylesheetPath, 'utf8'),
-      readFile(bannerPath),
     ]);
     const template = Handlebars.compile(templateSource);
-    return template({
-      ...data,
-      styles,
-      bannerDataUri: `data:image/png;base64,${banner.toString('base64')}`,
-      headerText: HEADER_TEXT,
-    });
+    return template({ ...data, styles });
   }
 
-  private findAssetPath(folder: 'assets' | 'templates', filename: string) {
-    const candidates = folder === 'assets'
-      ? [
-          join(process.cwd(), 'assets', filename),
-          join(__dirname, '..', '..', '..', 'assets', filename),
-        ]
-      : [
-          join(__dirname, 'templates', filename),
-          join(process.cwd(), 'src', 'pdf', 'templates', filename),
-        ];
+  private findAssetPath(filename: string) {
+    const candidates = [
+      join(__dirname, 'templates', filename),
+      join(process.cwd(), 'src', 'pdf', 'templates', filename),
+    ];
     return candidates.find((candidate) => existsSync(candidate));
   }
 

@@ -4,14 +4,38 @@
 <head>
   <meta charset="utf-8" />
   <title>{{title}} {{invoiceNumber}}</title>
-  <style>
-   {{style}}
-  </style>
+  <style>{{{styles}}}</style>
 </head>
 
 <body>
-  <img class="letterhead" src="{{bannerDataUri}}" alt="Jay Bhagwati Caterers letterhead" />
-  <div class="header-text">{{headerText}}</div>
+  <!-- Custom Letterhead Header -->
+  <header class="letterhead-header">
+    <div class="header-top-row">
+      <div class="names-block">
+        <div class="blessings">॥ જય મહાકાળી માં ॥</div>
+        <div>અમૃતલાલ આર. પ્રજાપતિ</div>
+        <div>મધુબેન એ. પ્રજાપતિ</div>
+        <div>મયંક એ. પ્રજાપતિ</div>
+      </div>
+      <div class="phones-block">
+        <div class="blessings">॥ જય ગણેશાય નમઃ ॥</div>
+        <div>M. 98250 72361</div>
+        <div>M. 98795 72361</div>
+      </div>
+    </div>
+
+    <h1 class="brand-title">જય ભગવતી કેટરર્સ</h1>
+    <div class="brand-subtitle">&amp; લાઈટ ડેકોરેસન</div>
+
+    <div class="tagline-banner">
+      લગ્ન તેમજ પાર્ટીઓના શુભ પ્રસંગે ડીશ કોન્ટ્રાક્ટ તથા મજુરીથી સ્વાદિષ્ટ રસોઈ બનાવનાર
+    </div>
+
+    <div class="address-box">
+      <div><strong>ઓફિસ:-</strong> ૧૩, રત્નમાલા શોપીંગ સેન્ટર, વિહળ પાર્ક-૧ ની સામે, મહેશ્વરી રોડ, ઓઢવ, અમદાવાદ.</div>
+      <div><strong>ઘર:-</strong> ૬૫, ૬૬, પૂર્ણિમાનગર સોસાયટી, રાજેન્દ્રપાર્ક રોડ, ઓઢવ, અમદાવાદ.</div>
+    </div>
+  </header>
   <main>
     <div class="document-title">
       <div>

@@ -27,9 +27,12 @@ export class MenusService {
         });
     }
 
-    async findAll(query: { page?: string; limit?: string; search?: string; order_id?: string } = {}) {
+    async findAll(query: {
+        page?: string; limit?: string; search?: string; order_id?: string; status?: string;
+        date_from?: string; date_to?: string; linked?: string; sort_by?: string; sort_order?: string;
+    } = {}) {
         const include = { menu_items: true };
-        if (!query.page && !query.limit && !query.search && !query.order_id) {
+        if (!query.page && !query.limit && !query.search && !query.order_id && !query.status && !query.date_from && !query.date_to && !query.linked) {
             const menus = await this.prisma.menu.findMany({ orderBy: { createdAt: 'desc' }, include });
             return this.addMenuItemLabels(menus);
         }
@@ -40,8 +43,17 @@ export class MenusService {
         const requestedPage = Number(query.page ?? 1);
         const safePage = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
         const search = query.search?.trim();
+        const date: any = {};
+        if (query.date_from) date.gte = new Date(query.date_from);
+        if (query.date_to) date.lte = new Date(query.date_to);
+        const now = new Date();
+        if (query.status === 'active' && (!date.gte || date.gte < now)) date.gte = now;
+        if (query.status === 'inactive' && (!date.lt || date.lt > now)) date.lt = now;
         const where: any = {
             ...(query.order_id ? { order_id: query.order_id } : {}),
+            ...(query.linked === 'linked' ? { order_id: { not: null } } : {}),
+            ...(query.linked === 'unlinked' ? { order_id: null } : {}),
+            ...(Object.keys(date).length ? { date } : {}),
             ...(search ? {
             OR: [
                 { menu_code: { contains: search, mode: 'insensitive' } },
@@ -59,9 +71,12 @@ export class MenusService {
         const total = await this.prisma.menu.count({ where });
         const totalPages = Math.ceil(total / limit);
         const page = totalPages ? Math.min(safePage, totalPages) : 1;
+        const sortableFields = ['name', 'date', 'createdAt'];
+        const sortBy = sortableFields.includes(query.sort_by || '') ? query.sort_by! : 'createdAt';
+        const sortOrder = query.sort_order === 'asc' ? 'asc' : 'desc';
         const data = await this.prisma.menu.findMany({
             where,
-            orderBy: { createdAt: 'desc' },
+            orderBy: { [sortBy]: sortOrder },
             skip: (page - 1) * limit,
             take: limit,
             include,
