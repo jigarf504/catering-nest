@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateMenuDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
 import { MenuItemDto } from './dto/menu-item.dto';
+import { MenuStatus, OrderType } from '@prisma/client';
 
 @Injectable()
 export class MenusService {
@@ -10,6 +11,7 @@ export class MenusService {
 
     async create(dto: CreateMenuDto) {
         await this.validateReferences(dto.customer_id, dto.order_id ?? undefined, dto.menu_items);
+        const linked = dto.order_id ? await this.prisma.order.findUnique({ where: { id: dto.order_id }, select: { order_type: true } }) : null;
         const menu_code = await this.nextMenuCode();
         return this.prisma.menu.create({
             data: {
@@ -20,11 +22,22 @@ export class MenusService {
                 mobile2: dto.mobile2,
                 address: dto.address,
                 date: new Date(dto.date),
+                status: linked && linked.order_type !== OrderType.quotation ? MenuStatus.IN_PROGRESS : MenuStatus.NEW,
                 order_id: dto.order_id,
                 menu_items: { create: dto.menu_items.map((item) => this.toItem(item)) },
             },
             include: { menu_items: true },
         });
+    }
+
+    async setStatus(id: string, status: MenuStatus) {
+        this.validateObjectId(id);
+        const menu = await this.prisma.menu.findUnique({ where: { id } });
+        if (!menu) throw new NotFoundException(`Menu "${id}" not found`);
+        if (status === MenuStatus.EXPIRED && new Date(menu.date).getTime() >= Date.now()) {
+            throw new BadRequestException('A menu can expire only after its event date');
+        }
+        return this.prisma.menu.update({ where: { id }, data: { status }, include: { menu_items: true } });
     }
 
     async findAll(query: {
@@ -94,13 +107,28 @@ export class MenusService {
         const categoryById = new Map(categories.map((category) => [category.id, category]));
         const subcategoryById = new Map(subcategories.map((subcategory) => [subcategory.id, subcategory]));
 
-        return menus.map((menu) => ({
-            ...menu,
-            menu_items: menu.menu_items.map((item) => ({
-                ...item,
-                category_name: categoryById.get(item.category_id)?.name_en || categoryById.get(item.category_id)?.name || 'Uncategorized',
-                subcategory_name: subcategoryById.get(item.subcategory_id)?.name_en || subcategoryById.get(item.subcategory_id)?.name || 'Other',
-            })),
+        const linkedIds = menus.map((menu: any) => menu.order_id).filter(Boolean);
+        const linkedOrders = linkedIds.length ? await this.prisma.order.findMany({ where: { id: { in: linkedIds } }, select: { id: true, order_type: true, paidAmount: true, advanceAmount: true, totalAmount: true } }) : [];
+        const ordersById = new Map(linkedOrders.map((order) => [order.id, order]));
+        return Promise.all(menus.map(async (menu: any) => {
+            const order = ordersById.get(menu.order_id);
+            let status = menu.status || MenuStatus.NEW;
+            if (status === MenuStatus.EXPIRED && new Date(menu.date).getTime() >= Date.now()) status = MenuStatus.NEW;
+            if (status !== MenuStatus.REJECTED && status !== MenuStatus.COMPLETED) {
+                if (order && order.order_type !== OrderType.quotation && order.paidAmount + (order.advanceAmount || 0) >= order.totalAmount) status = MenuStatus.COMPLETED;
+                else if (new Date(menu.date).getTime() < Date.now()) status = MenuStatus.EXPIRED;
+                else if (order && order.order_type !== OrderType.quotation) status = MenuStatus.IN_PROGRESS;
+            }
+            if (status !== menu.status) await this.prisma.menu.update({ where: { id: menu.id }, data: { status } }).catch(() => undefined);
+            return {
+                ...menu,
+                status,
+                menu_items: menu.menu_items.map((item: any) => ({
+                    ...item,
+                    category_name: categoryById.get(item.category_id)?.name_en || categoryById.get(item.category_id)?.name || 'Uncategorized',
+                    subcategory_name: subcategoryById.get(item.subcategory_id)?.name_en || subcategoryById.get(item.subcategory_id)?.name || 'Other',
+                })),
+            };
         }));
     }
 
@@ -109,7 +137,8 @@ export class MenusService {
         const menu = await this.prisma.menu.findUnique({ where: { id }, include: { menu_items: true } });
         if (!menu) throw new NotFoundException(`Menu "${id}" not found`);
         const customer = await this.prisma.customer.findUnique({ where: { id: menu.customer_id }, select: { name: true } });
-        return { ...menu, customer };
+        const [enriched] = await this.addMenuItemLabels([menu]);
+        return { ...enriched, customer };
     }
 
     async update(id: string, dto: UpdateMenuDto) {
@@ -122,6 +151,8 @@ export class MenusService {
         else if (dto.customer_id || dto.order_id) await this.validateReferences(customerId, dto.order_id ?? existing.order_id ?? undefined, []);
 
         if (dto.menu_items) await this.prisma.menuItem.deleteMany({ where: { menu_id: id } });
+        const linkedId = dto.order_id === null ? undefined : dto.order_id ?? existing.order_id ?? undefined;
+        const linkedOrder = linkedId ? await this.prisma.order.findUnique({ where: { id: linkedId }, select: { order_type: true } }) : null;
         return this.prisma.menu.update({
             where: { id },
             data: {
@@ -132,6 +163,7 @@ export class MenusService {
                 address: dto.address,
                 date: dto.date ? new Date(dto.date) : undefined,
                 order_id: dto.order_id === null ? null : dto.order_id,
+                ...(dto.order_id !== undefined ? { status: linkedOrder && linkedOrder.order_type !== OrderType.quotation ? MenuStatus.IN_PROGRESS : MenuStatus.NEW } : {}),
                 menu_items: dto.menu_items ? { create: dto.menu_items.map((item) => this.toItem(item)) } : undefined,
             },
             include: { menu_items: true },

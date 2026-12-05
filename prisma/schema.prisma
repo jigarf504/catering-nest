@@ -74,10 +74,19 @@ model Menu {
   mobile2     String?
   address     String
   date        DateTime
+  status      MenuStatus @default(NEW)
   order_id    String?    @db.ObjectId
   menu_items  MenuItem[]
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
+}
+
+enum MenuStatus {
+  NEW
+  IN_PROGRESS
+  EXPIRED
+  REJECTED
+  COMPLETED
 }
 
 model MenuItem {

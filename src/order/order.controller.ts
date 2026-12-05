@@ -79,6 +79,13 @@ export class OrderController {
         return this.orderService.confirmQuotation(id);
     }
 
+    @Post(':id/reject')
+    @Roles(Role.ADMIN)
+    @HttpCode(HttpStatus.OK)
+    rejectQuotation(@Param('id') id: string) {
+        return this.orderService.rejectQuotation(id);
+    }
+
     /**
      * DELETE /api/orders/:id
      * Admin-only: delete an order.

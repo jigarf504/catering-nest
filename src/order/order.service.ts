@@ -336,7 +336,7 @@ export class OrderService {
             throw new BadRequestException('Only an unconfirmed quotation can be confirmed');
         }
 
-        return this.prisma.order.update({
+        const updated = await this.prisma.order.update({
             where: { id },
             data: {
                 order_type: OrderType.order,
@@ -349,6 +349,17 @@ export class OrderService {
             },
             include: { customer: true, items: true, payments: true, history: true },
         });
+        await this.prisma.menu.updateMany({ where: { order_id: id }, data: { status: 'IN_PROGRESS' } });
+        return updated;
+    }
+
+    async rejectQuotation(id: string) {
+        this.validateObjectId(id);
+        const order = await this.prisma.order.findUnique({ where: { id } });
+        if (!order || order.order_type !== OrderType.quotation) throw new BadRequestException('Only a quotation can be rejected');
+        await this.prisma.orderHistory.create({ data: { order_id: id, action: 'QUOTATION_REJECTED', description: `Quotation ${order.invoiceNumber} rejected.` } });
+        await this.prisma.menu.updateMany({ where: { order_id: id }, data: { status: 'REJECTED' } });
+        return this.prisma.order.update({ where: { id }, data: { order_type: OrderType.order }, include: { customer: true, items: true, payments: true, history: true } });
     }
 
     /**
@@ -432,6 +443,7 @@ export class OrderService {
                 history: { create: historyEntries },
             },
         });
+        if (newStatus === OrderStatus.PAID) await this.prisma.menu.updateMany({ where: { order_id: orderId }, data: { status: 'COMPLETED' } });
 
         // Return the updated order
         return this.findOne(orderId);

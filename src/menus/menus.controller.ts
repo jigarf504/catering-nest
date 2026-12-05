@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
+import { MenuStatus, Role } from '@prisma/client';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CreateMenuDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
@@ -33,6 +33,12 @@ export class MenusController {
 
     @Patch(':id') @Roles(Role.ADMIN) @HttpCode(HttpStatus.OK)
     update(@Param('id') id: string, @Body() dto: UpdateMenuDto) { return this.menus.update(id, dto); }
+
+    @Patch(':id/status') @Roles(Role.ADMIN) @HttpCode(HttpStatus.OK)
+    setStatus(@Param('id') id: string, @Body('status') status: MenuStatus) {
+        if (!Object.values(MenuStatus).includes(status)) throw new BadRequestException('Invalid menu status');
+        return this.menus.setStatus(id, status);
+    }
 
     @Delete(':id') @Roles(Role.ADMIN) @HttpCode(HttpStatus.OK)
     remove(@Param('id') id: string) { return this.menus.remove(id); }
