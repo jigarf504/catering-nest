@@ -1,6 +1,5 @@
 import { Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import Handlebars from 'handlebars';
-import puppeteer from 'puppeteer';
 import { constants as fsConstants, existsSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -14,6 +13,8 @@ const execFileAsync = promisify(execFile);
 
 @Injectable()
 export class PdfService {
+  private puppeteerPromise?: Promise<any>;
+
   constructor(private readonly prisma: PrismaService) {}
 
   async generateOrderPdf(id: string) {
@@ -149,9 +150,10 @@ export class PdfService {
   }
 
   private async renderPdf(html: string): Promise<Buffer> {
-    let browser: Awaited<ReturnType<typeof puppeteer.launch>> | undefined;
+    let browser: any;
     const userDataDir = await mkdtemp(join(tmpdir(), 'catering-puppeteer-'));
     try {
+      const puppeteer = await this.loadPuppeteer();
       browser = await puppeteer.launch({
         executablePath: await this.findChrome(),
         headless: true,
@@ -199,6 +201,7 @@ export class PdfService {
   }
 
   private async findChrome() {
+    const puppeteer = await this.loadPuppeteer();
     const candidates = [
       await puppeteer.executablePath().catch(() => ''),
       process.env.CHROME_BIN || process.env.CHROME_PATH || '',
@@ -228,6 +231,12 @@ export class PdfService {
     }
 
     throw new Error('Chrome or Chromium is unavailable. Install a Puppeteer browser or set CHROME_BIN to its executable path.');
+  }
+
+  private loadPuppeteer() {
+    this.puppeteerPromise ??= (new Function('specifier', 'return import(specifier)') as (specifier: string) => Promise<any>)('puppeteer')
+      .then((module) => module.default ?? module);
+    return this.puppeteerPromise;
   }
 
   private validateId(id: string) {
