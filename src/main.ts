@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
@@ -29,6 +30,15 @@ export async function createApp() {
 
   await app.init();
   return app;
+}
+
+let appPromise: ReturnType<typeof createApp> | undefined;
+
+export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  appPromise ??= createApp();
+  const app = await appPromise;
+  const expressApp = app.getHttpAdapter().getInstance();
+  return expressApp(req, res);
 }
 
 async function bootstrap(): Promise<void> {
