@@ -3,10 +3,7 @@
   "functions": {
     "api/**/*.ts": {
       "maxDuration": 60,
-      "includeFiles": [
-        "node_modules/@sparticuz/chromium/**/*",
-        "node_modules/puppeteer-core/**/*"
-      ]
+      "includeFiles": "node_modules/{@sparticuz/chromium,puppeteer-core}/**/*"
     }
   }
 }
