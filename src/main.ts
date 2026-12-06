@@ -33,10 +33,37 @@ export async function createApp() {
 let appPromise: ReturnType<typeof createApp> | undefined;
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
-  appPromise ??= createApp();
-  const app = await appPromise;
-  const expressApp = app.getHttpAdapter().getInstance();
-  return expressApp(req, res);
+  const origin = req.headers.origin;
+  if (origin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
+
+  if (req.method === 'OPTIONS') {
+    res.setHeader('Access-Control-Allow-Methods', 'GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      req.headers['access-control-request-headers'] || 'Authorization,Content-Type',
+    );
+    res.setHeader('Access-Control-Max-Age', '600');
+    res.statusCode = 204;
+    res.end();
+    return;
+  }
+
+  try {
+    appPromise ??= createApp();
+    const app = await appPromise;
+    const expressApp = app.getHttpAdapter().getInstance();
+    return expressApp(req, res);
+  } catch (error) {
+    console.error('Vercel API function failed', error);
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify({ statusCode: 500, message: 'Internal server error' }));
+    }
+  }
 }
 
 async function bootstrap(): Promise<void> {
