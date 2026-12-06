@@ -7,13 +7,11 @@ import { AppModule } from './app.module';
 export async function createApp() {
   const app = await NestFactory.create(AppModule);
 
-  const frontendOrigins = (process.env.FRONTEND_URLS ?? process.env.FRONTEND_URL ?? '')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
   app.enableCors({
-    origin: ['http://localhost:3000', 'http://localhost:3001', ...frontendOrigins],
-    credentials: true,
+    // This API uses bearer tokens rather than cross-site cookies. Reflect the
+    // requesting origin so browsers can preflight every API route safely.
+    origin: true,
+    credentials: false,
   });
 
   // Global validation pipe: strips unknown properties, transforms payloads
