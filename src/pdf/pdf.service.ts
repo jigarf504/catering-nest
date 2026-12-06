@@ -14,6 +14,7 @@ const execFileAsync = promisify(execFile);
 @Injectable()
 export class PdfService {
   private puppeteerPromise?: Promise<any>;
+  private chromiumPromise?: Promise<any>;
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -153,11 +154,14 @@ export class PdfService {
     let browser: any;
     const userDataDir = await mkdtemp(join(tmpdir(), 'catering-puppeteer-'));
     try {
-      const puppeteer = await this.loadPuppeteer();
+      const isVercel = Boolean(process.env.VERCEL);
+      const puppeteer = await this.loadPuppeteer(isVercel);
+      const chromium = isVercel ? await this.loadChromium() : undefined;
       browser = await puppeteer.launch({
-        executablePath: await this.findChrome(),
-        headless: true,
-        args: ['--no-sandbox'],
+        executablePath: chromium ? await chromium.executablePath() : await this.findChrome(puppeteer),
+        headless: chromium ? 'shell' : true,
+        args: chromium ? chromium.args : ['--no-sandbox'],
+        defaultViewport: chromium?.defaultViewport,
         userDataDir,
       });
       const page = await browser.newPage();
@@ -169,6 +173,9 @@ export class PdfService {
       });
       return Buffer.from(pdf);
     } catch (error: any) {
+      if (process.env.VERCEL) {
+        throw new ServiceUnavailableException(`Could not generate the PDF on Vercel: ${error?.message || 'Chromium failed to launch'}`);
+      }
       try {
         return await this.renderPdfWithChrome(html);
       } catch (fallbackError: any) {
@@ -183,7 +190,7 @@ export class PdfService {
   }
 
   private async renderPdfWithChrome(html: string) {
-    const chrome = await this.findChrome();
+    const chrome = await this.findChrome(await this.loadPuppeteer(false));
     const tempDirectory = await mkdtemp(join(tmpdir(), 'catering-pdf-'));
     const htmlPath = join(tempDirectory, 'document.html');
     const pdfPath = join(tempDirectory, 'document.pdf');
@@ -200,8 +207,7 @@ export class PdfService {
     }
   }
 
-  private async findChrome() {
-    const puppeteer = await this.loadPuppeteer();
+  private async findChrome(puppeteer: any) {
     const candidates = [
       await puppeteer.executablePath().catch(() => ''),
       process.env.CHROME_BIN || process.env.CHROME_PATH || '',
@@ -233,10 +239,17 @@ export class PdfService {
     throw new Error('Chrome or Chromium is unavailable. Install a Puppeteer browser or set CHROME_BIN to its executable path.');
   }
 
-  private loadPuppeteer() {
-    this.puppeteerPromise ??= (new Function('specifier', 'return import(specifier)') as (specifier: string) => Promise<any>)('puppeteer')
+  private loadPuppeteer(isVercel = Boolean(process.env.VERCEL)) {
+    const packageName = isVercel ? 'puppeteer-core' : 'puppeteer';
+    this.puppeteerPromise ??= (new Function('specifier', 'return import(specifier)') as (specifier: string) => Promise<any>)(packageName)
       .then((module) => module.default ?? module);
     return this.puppeteerPromise;
+  }
+
+  private loadChromium() {
+    this.chromiumPromise ??= (new Function('specifier', 'return import(specifier)') as (specifier: string) => Promise<any>)('@sparticuz/chromium')
+      .then((module) => module.default ?? module);
+    return this.chromiumPromise;
   }
 
   private validateId(id: string) {
