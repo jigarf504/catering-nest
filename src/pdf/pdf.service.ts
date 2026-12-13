@@ -1,6 +1,5 @@
 import { Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import Handlebars from 'handlebars';
-import puppeteer from 'puppeteer';
 import { constants as fsConstants, existsSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -11,6 +10,11 @@ import { pathToFileURL } from 'node:url';
 import { PrismaService } from '../prisma/prisma.service';
 
 const execFileAsync = promisify(execFile);
+type PuppeteerClient = typeof import('puppeteer')['default'];
+// Keep native import() at runtime; CommonJS compilation rewrites source-level import() to require().
+const loadPuppeteer = new Function(
+  'return import("puppeteer").then((module) => module.default)',
+) as () => Promise<PuppeteerClient>;
 
 @Injectable()
 export class PdfService {
@@ -150,11 +154,12 @@ export class PdfService {
   }
 
   private async renderPdf(html: string): Promise<Buffer> {
+    const puppeteer = await loadPuppeteer();
     let browser: Awaited<ReturnType<typeof puppeteer.launch>> | undefined;
     const userDataDir = await mkdtemp(join(tmpdir(), 'catering-puppeteer-'));
     try {
       browser = await puppeteer.launch({
-        executablePath: await this.findChrome(),
+        executablePath: await this.findChrome(puppeteer),
         headless: true,
         args: ['--no-sandbox'],
         userDataDir,
@@ -169,7 +174,7 @@ export class PdfService {
       return Buffer.from(pdf);
     } catch (error: any) {
       try {
-        return await this.renderPdfWithChrome(html);
+        return await this.renderPdfWithChrome(html, puppeteer);
       } catch (fallbackError: any) {
         throw new ServiceUnavailableException(
           `Could not generate the PDF with Puppeteer or Chromium: ${fallbackError?.message || error?.message || 'browser process failed'}`,
@@ -181,8 +186,8 @@ export class PdfService {
     }
   }
 
-  private async renderPdfWithChrome(html: string) {
-    const chrome = await this.findChrome();
+  private async renderPdfWithChrome(html: string, puppeteer: PuppeteerClient) {
+    const chrome = await this.findChrome(puppeteer);
     const tempDirectory = await mkdtemp(join(tmpdir(), 'catering-pdf-'));
     const htmlPath = join(tempDirectory, 'document.html');
     const pdfPath = join(tempDirectory, 'document.pdf');
@@ -199,7 +204,7 @@ export class PdfService {
     }
   }
 
-  private async findChrome() {
+  private async findChrome(puppeteer: PuppeteerClient) {
     const candidates = [
       await puppeteer.executablePath().catch(() => ''),
       process.env.CHROME_BIN || process.env.CHROME_PATH || '',

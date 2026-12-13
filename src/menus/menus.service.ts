@@ -74,6 +74,7 @@ export class MenusService {
                 { name: { contains: search, mode: 'insensitive' } },
                 { mobile: { contains: search, mode: 'insensitive' } },
                 { address: { contains: search, mode: 'insensitive' } },
+                { description: { contains: search, mode: 'insensitive' } },
                 { menu_items: { some: { description: { contains: search, mode: 'insensitive' } } } },
             ],
             } : {}),
