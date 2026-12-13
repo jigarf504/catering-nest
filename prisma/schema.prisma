@@ -73,6 +73,7 @@ model Menu {
   mobile      String
   mobile2     String?
   address     String
+  description String   @default("")
   date        DateTime
   status      MenuStatus @default(NEW)
   order_id    String?    @db.ObjectId

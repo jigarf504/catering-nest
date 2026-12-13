@@ -104,6 +104,7 @@ export class PdfService {
       mobile: menu.mobile,
       mobile2: menu.mobile2,
       address: menu.address,
+      description: menu.description || '',
       linkedOrder: linkedOrder
         ? `${linkedOrder.order_type === 'quotation' ? 'Quotation' : 'Order'} ${linkedOrder.invoiceNumber}`
         : '',

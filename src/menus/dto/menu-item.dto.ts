@@ -14,6 +14,6 @@ export class MenuItemDto {
     subtegory_id?: string;
 
     @IsString()
-    @MaxLength(500)
+    @MaxLength(5000)
     description: string;
 }

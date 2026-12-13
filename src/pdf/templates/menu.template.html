@@ -41,14 +41,15 @@
     <section class="customer">
       <h2>Event details</h2><p class="customer-name">{{customerName}}</p><p class="muted">{{menuName}}</p>
       <p>{{mobile}}{{#if mobile2}} · {{mobile2}}{{/if}}</p><p>{{address}}</p>
+      {{#if description}}<p class="menu-description">{{description}}</p>{{/if}}
       {{#if linkedOrder}}<p class="muted">Linked {{linkedOrder}}</p>{{/if}}
     </section>
     {{#if categories.length}}
       {{#each categories}}
         <section class="category">
           <h2>{{name}} <span class="muted">({{count}} {{itemLabel}})</span></h2>
-          <table><thead><tr><th>Item</th><th>Description</th></tr></thead>
-            <tbody>{{#each items}}<tr><td>{{name}}</td><td>{{description}}</td></tr>{{/each}}</tbody>
+          <table><thead><tr><th>Sub-category</th><th>Menu items</th></tr></thead>
+            <tbody>{{#each items}}<tr><td>{{name}}</td><td style="white-space: pre-line">{{description}}</td></tr>{{/each}}</tbody>
           </table>
         </section>
       {{/each}}

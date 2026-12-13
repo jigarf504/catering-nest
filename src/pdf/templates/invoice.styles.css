@@ -7,6 +7,7 @@ body { margin: 0; color: #202124; font: 11px/1.45 Arial, "Nirmala UI", sans-seri
 h1 { margin: 0; font-size: 18px; } h2 { margin: 0 0 7px; font-size: 12px; } p { margin: 2px 0; }
 .eyebrow { color: #a93f30; font-size: 9px; font-weight: bold; text-transform: uppercase; letter-spacing: .08em; }
 .document-meta { text-align: right; } .customer { margin: 10px 0 14px; } .customer-name { font-size: 13px; font-weight: bold; }
+.menu-description { white-space: pre-line; }
 .muted { color: #61666b; } table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; }
 th, td { border-bottom: 1px solid #dedede; padding: 6px; text-align: left; vertical-align: top; }
 th { background: #f4f4f4; color: #444; font-size: 9px; text-transform: uppercase; } .right { text-align: right; }

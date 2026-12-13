@@ -23,6 +23,10 @@ export class CreateMenuDto {
     @MaxLength(500)
     address: string;
 
+    @IsString()
+    @MaxLength(5000)
+    description: string;
+
     @IsDateString()
     date: string;
 
