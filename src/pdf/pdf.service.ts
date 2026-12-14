@@ -1,268 +1,587 @@
-import { Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+
+import {
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+  Logger,
+} from '@nestjs/common';
+
 import Handlebars from 'handlebars';
-import { constants as fsConstants, existsSync } from 'node:fs';
-import { execFile } from 'node:child_process';
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { delimiter, join } from 'node:path';
-import { tmpdir } from 'node:os';
-import { promisify } from 'node:util';
-import { pathToFileURL } from 'node:url';
+
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { PrismaService } from '../prisma/prisma.service';
 
-const execFileAsync = promisify(execFile);
-type PuppeteerClient = typeof import('puppeteer')['default'];
-// Keep native import() at runtime; CommonJS compilation rewrites source-level import() to require().
-const loadPuppeteer = new Function(
-  'return import("puppeteer").then((module) => module.default)',
-) as () => Promise<PuppeteerClient>;
+type PuppeteerClient = typeof import('puppeteer-core')['default'];
+type ChromiumClient = typeof import('@sparticuz/chromium')['default'];
+
+interface PdfRuntime {
+  puppeteer: PuppeteerClient;
+  chromium: ChromiumClient;
+}
+
+/**
+ * Load ESM packages dynamically.
+ * This preserves native import() when NestJS compiles to CommonJS.
+ */
+const loadPdfRuntime = new Function(
+  `
+  return Promise.all([
+    import('puppeteer-core'),
+    import('@sparticuz/chromium')
+  ]).then(([puppeteerModule, chromiumModule]) => ({
+    puppeteer: puppeteerModule.default,
+    chromium: chromiumModule.default
+  }));
+  `,
+) as () => Promise<PdfRuntime>;
 
 @Injectable()
 export class PdfService {
+  private readonly logger = new Logger(PdfService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Generate order / quotation PDF.
+   */
   async generateOrderPdf(id: string) {
     this.validateId(id);
+
     const order = await this.prisma.order.findUnique({
       where: { id },
       include: {
         customer: true,
         items: true,
-        payments: { orderBy: { createdAt: 'asc' } },
-        history: { orderBy: { createdAt: 'asc' } },
+        payments: {
+          orderBy: { createdAt: 'asc' },
+        },
+        history: {
+          orderBy: { createdAt: 'asc' },
+        },
       },
     });
-    if (!order) throw new NotFoundException(`Order "${id}" not found`);
+
+    if (!order) {
+      throw new NotFoundException(`Order "${id}" not found`);
+    }
 
     const isQuotation = order.order_type === 'quotation';
     const title = isQuotation ? 'Quotation' : 'Order';
-    const totalPaid = Number(order.paidAmount || 0) + Number(order.advanceAmount || 0);
-    const html = await this.renderTemplate('invoice.template.html', {
-      title,
-      invoiceNumber: order.invoiceNumber,
-      status: order.status,
-      documentDate: this.date(order.order_date || order.createdAt),
-      customerName: order.customer?.name || order.customerName || '—',
-      customerPhone: order.mobile || order.customer?.mobile_number || '',
-      customerPhone2: order.mobile2 || order.customer?.mobile_number_2 || '',
-      customerAddress: order.address || order.customer?.address || '',
-      items: order.items.map((item) => ({
-        description: item.description,
-        qty: item.qty,
-        rate: this.money(item.rate),
-        amount: this.money(item.amount),
-      })),
-      subTotal: this.money(order.subTotal),
-      cgst: this.money(order.cgstAmount),
-      sgst: this.money(order.sgstAmount),
-      total: this.money(order.totalAmount),
-      advance: this.money(order.advanceAmount),
-      paid: this.money(order.paidAmount),
-      balance: this.money(Number(order.totalAmount) - totalPaid),
-      payments: order.payments.map((payment) => ({
-        mode: payment.mode,
-        note: payment.note,
-        date: this.date(payment.createdAt),
-        amount: this.money(payment.amount),
-      })),
-      history: order.history.map((entry) => ({
-        action: entry.action.replace(/_/g, ' '),
-        description: entry.description,
-        date: this.date(entry.createdAt),
-      })),
-    });
+
+    const totalPaid =
+      Number(order.paidAmount || 0) +
+      Number(order.advanceAmount || 0);
+
+    const html = await this.renderTemplate(
+      'invoice.template.html',
+      {
+        title,
+        invoiceNumber: order.invoiceNumber,
+        status: order.status,
+
+        documentDate: this.date(
+          order.order_date || order.createdAt,
+        ),
+
+        customerName:
+          order.customer?.name ||
+          order.customerName ||
+          '—',
+
+        customerPhone:
+          order.mobile ||
+          order.customer?.mobile_number ||
+          '',
+
+        customerPhone2:
+          order.mobile2 ||
+          order.customer?.mobile_number_2 ||
+          '',
+
+        customerAddress:
+          order.address ||
+          order.customer?.address ||
+          '',
+
+        items: order.items.map((item) => ({
+          description: item.description,
+          qty: item.qty,
+          rate: this.money(item.rate),
+          amount: this.money(item.amount),
+        })),
+
+        subTotal: this.money(order.subTotal),
+        cgst: this.money(order.cgstAmount),
+        sgst: this.money(order.sgstAmount),
+        total: this.money(order.totalAmount),
+
+        advance: this.money(order.advanceAmount),
+        paid: this.money(order.paidAmount),
+
+        balance: this.money(
+          Number(order.totalAmount) - totalPaid,
+        ),
+
+        payments: order.payments.map((payment) => ({
+          mode: payment.mode,
+          note: payment.note,
+          date: this.date(payment.createdAt),
+          amount: this.money(payment.amount),
+        })),
+
+        history: order.history.map((entry) => ({
+          action: entry.action.replace(/_/g, ' '),
+          description: entry.description,
+          date: this.date(entry.createdAt),
+        })),
+      },
+    );
 
     return {
       buffer: await this.renderPdf(html),
-      filename: `${this.safeFilename(isQuotation ? 'quotation' : 'order', order.invoiceNumber)}.pdf`,
+
+      filename: `${this.safeFilename(
+        isQuotation ? 'quotation' : 'order',
+        order.invoiceNumber,
+      )}.pdf`,
     };
   }
 
+  /**
+   * Generate event menu PDF.
+   */
   async generateMenuPdf(id: string) {
     this.validateId(id);
-    const menu = await this.prisma.menu.findUnique({ where: { id }, include: { menu_items: true } });
-    if (!menu) throw new NotFoundException(`Menu "${id}" not found`);
-    const customer = await this.prisma.customer.findUnique({ where: { id: menu.customer_id }, select: { name: true } });
 
-    const categoryIds = [...new Set(menu.menu_items.map((item) => item.category_id))];
-    const subcategoryIds = [...new Set(menu.menu_items.map((item) => item.subcategory_id))];
-    const [categories, subcategories, terms, linkedOrder] = await Promise.all([
-      categoryIds.length ? this.prisma.category.findMany({ where: { id: { in: categoryIds } } }) : [],
-      subcategoryIds.length ? this.prisma.subCategory.findMany({ where: { id: { in: subcategoryIds } } }) : [],
-      this.prisma.termsAndConditions.findMany({ where: { type: 'MENU_ITEM', is_active: true }, orderBy: [{ sort_order: 'asc' }, { createdAt: 'asc' }] }),
-      menu.order_id ? this.prisma.order.findUnique({ where: { id: menu.order_id }, select: { invoiceNumber: true, order_type: true } }) : null,
-    ]);
-    const categoryNames = new Map(categories.map((category) => [category.id, category.name]));
-    const subcategoryNames = new Map(subcategories.map((subcategory) => [subcategory.id, subcategory.name]));
-    const grouped = new Map<string, typeof menu.menu_items>();
-    for (const item of menu.menu_items) {
-      grouped.set(item.category_id, [...(grouped.get(item.category_id) || []), item]);
-    }
-    const menuDateTime = this.eventDateTime(menu.date);
-    const html = await this.renderTemplate('menu.template.html', {
-      title: `Menu ${menu.menu_code}`,
-      menuCode: menu.menu_code,
-      menuName: menu.name,
-      customerName: customer?.name || menu.name,
-      menuDate: menuDateTime.date,
-      menuTime: menuDateTime.time,
-      mobile: menu.mobile,
-      mobile2: menu.mobile2,
-      address: menu.address,
-      description: menu.description || '',
-      linkedOrder: linkedOrder
-        ? `${linkedOrder.order_type === 'quotation' ? 'Quotation' : 'Order'} ${linkedOrder.invoiceNumber}`
-        : '',
-      categories: [...grouped.entries()].map(([categoryId, items]) => ({
-        name: categoryNames.get(categoryId) || 'Category',
-        count: items.length,
-        itemLabel: items.length === 1 ? 'item' : 'items',
-        items: items.map((item) => ({
-          name: subcategoryNames.get(item.subcategory_id) || 'Menu item',
-          description: item.description,
-        })),
-      })),
-      terms: terms.map((term) => term.description),
+    const menu = await this.prisma.menu.findUnique({
+      where: { id },
+      include: {
+        menu_items: true,
+      },
     });
+
+    if (!menu) {
+      throw new NotFoundException(`Menu "${id}" not found`);
+    }
+
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: menu.customer_id },
+      select: {
+        name: true,
+      },
+    });
+
+    const categoryIds = [
+      ...new Set(
+        menu.menu_items.map((item) => item.category_id),
+      ),
+    ];
+
+    const subcategoryIds = [
+      ...new Set(
+        menu.menu_items.map((item) => item.subcategory_id),
+      ),
+    ];
+
+    const [
+      categories,
+      subcategories,
+      terms,
+      linkedOrder,
+    ] = await Promise.all([
+      categoryIds.length
+        ? this.prisma.category.findMany({
+            where: {
+              id: { in: categoryIds },
+            },
+          })
+        : [],
+
+      subcategoryIds.length
+        ? this.prisma.subCategory.findMany({
+            where: {
+              id: { in: subcategoryIds },
+            },
+          })
+        : [],
+
+      this.prisma.termsAndConditions.findMany({
+        where: {
+          type: 'MENU_ITEM',
+          is_active: true,
+        },
+        orderBy: [
+          { sort_order: 'asc' },
+          { createdAt: 'asc' },
+        ],
+      }),
+
+      menu.order_id
+        ? this.prisma.order.findUnique({
+            where: {
+              id: menu.order_id,
+            },
+            select: {
+              invoiceNumber: true,
+              order_type: true,
+            },
+          })
+        : null,
+    ]);
+
+    const categoryNames = new Map(
+      categories.map((category) => [
+        category.id,
+        category.name,
+      ]),
+    );
+
+    const subcategoryNames = new Map(
+      subcategories.map((subcategory) => [
+        subcategory.id,
+        subcategory.name,
+      ]),
+    );
+
+    const grouped = new Map<
+      string,
+      typeof menu.menu_items
+    >();
+
+    for (const item of menu.menu_items) {
+      grouped.set(item.category_id, [
+        ...(grouped.get(item.category_id) || []),
+        item,
+      ]);
+    }
+
+    const menuDateTime = this.eventDateTime(menu.date);
+
+    const html = await this.renderTemplate(
+      'menu.template.html',
+      {
+        title: `Menu ${menu.menu_code}`,
+        menuCode: menu.menu_code,
+        menuName: menu.name,
+
+        customerName:
+          customer?.name || menu.name,
+
+        menuDate: menuDateTime.date,
+        menuTime: menuDateTime.time,
+
+        mobile: menu.mobile,
+        mobile2: menu.mobile2,
+        address: menu.address,
+        description: menu.description || '',
+
+        linkedOrder: linkedOrder
+          ? `${
+              linkedOrder.order_type === 'quotation'
+                ? 'Quotation'
+                : 'Order'
+            } ${linkedOrder.invoiceNumber}`
+          : '',
+
+        categories: [...grouped.entries()].map(
+          ([categoryId, items]) => ({
+            name:
+              categoryNames.get(categoryId) ||
+              'Category',
+
+            count: items.length,
+
+            itemLabel:
+              items.length === 1 ? 'item' : 'items',
+
+            items: items.map((item) => ({
+              name:
+                subcategoryNames.get(
+                  item.subcategory_id,
+                ) || 'Menu item',
+
+              description: item.description,
+            })),
+          }),
+        ),
+
+        terms: terms.map(
+          (term) => term.description,
+        ),
+      },
+    );
 
     return {
       buffer: await this.renderPdf(html),
-      filename: `${this.safeFilename('menu', menu.menu_code)}.pdf`,
+
+      filename: `${this.safeFilename(
+        'menu',
+        menu.menu_code,
+      )}.pdf`,
     };
   }
 
-  private async renderTemplate(templateName: string, data: Record<string, unknown>) {
+  /**
+   * Render Handlebars HTML template.
+   */
+  private async renderTemplate(
+    templateName: string,
+    data: Record<string, unknown>,
+  ): Promise<string> {
     const templatePath = this.findAssetPath(templateName);
-    const stylesheetPath = this.findAssetPath('invoice.styles.css');
+
+    const stylesheetPath = this.findAssetPath(
+      'invoice.styles.css',
+    );
+
     if (!templatePath || !stylesheetPath) {
-      throw new ServiceUnavailableException('PDF templates or their stylesheet are missing from the backend build.');
+      throw new ServiceUnavailableException(
+        'PDF templates or their stylesheet are missing from the backend build.',
+      );
     }
 
     const [templateSource, styles] = await Promise.all([
       readFile(templatePath, 'utf8'),
       readFile(stylesheetPath, 'utf8'),
     ]);
+
     const template = Handlebars.compile(templateSource);
-    return template({ ...data, styles });
+
+    return template({
+      ...data,
+      styles,
+    });
   }
 
-  private findAssetPath(filename: string) {
+  /**
+   * Locate compiled or source PDF assets.
+   */
+  private findAssetPath(filename: string): string | undefined {
     const candidates = [
       join(__dirname, 'templates', filename),
-      join(process.cwd(), 'src', 'pdf', 'templates', filename),
+
+      join(
+        process.cwd(),
+        'src',
+        'pdf',
+        'templates',
+        filename,
+      ),
     ];
-    return candidates.find((candidate) => existsSync(candidate));
+
+    return candidates.find((candidate) =>
+      existsSync(candidate),
+    );
   }
 
+  /**
+   * Generate PDFs with a local browser on Windows and serverless Chromium elsewhere.
+   */
   private async renderPdf(html: string): Promise<Buffer> {
-    const puppeteer = await loadPuppeteer();
-    let browser: Awaited<ReturnType<typeof puppeteer.launch>> | undefined;
-    const userDataDir = await mkdtemp(join(tmpdir(), 'catering-puppeteer-'));
+    let browser:
+      | Awaited<
+          ReturnType<PuppeteerClient['launch']>
+        >
+      | undefined;
+
     try {
-      browser = await puppeteer.launch({
-        executablePath: await this.findChrome(puppeteer),
-        headless: true,
-        args: ['--no-sandbox'],
-        userDataDir,
-      });
+      this.logger.log('Starting PDF generation...');
+
+      const { puppeteer, chromium } =
+        await loadPdfRuntime();
+
+      if (process.platform === 'win32') {
+        const executablePath = this.findLocalBrowser();
+        browser = await puppeteer.launch({
+          args: ['--no-sandbox'],
+          executablePath,
+          headless: true,
+        });
+      } else {
+        const executablePath =
+          await chromium.executablePath();
+
+        browser = await puppeteer.launch({
+          args: await puppeteer.defaultArgs({
+            args: chromium.args,
+            headless: 'shell',
+          }),
+          executablePath,
+          headless: 'shell',
+        });
+      }
+
       const page = await browser.newPage();
-      await page.setContent(html, { waitUntil: 'load' });
+
+      await page.setContent(html, {
+        waitUntil: 'load',
+        timeout: 30_000,
+      });
+
+      // Wait for fonts to become ready before generating PDF.
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
+
       const pdf = await page.pdf({
         format: 'A4',
         printBackground: true,
-        margin: { top: '12mm', bottom: '15mm', left: '13mm', right: '13mm' },
+        preferCSSPageSize: true,
+
+        margin: {
+          top: '12mm',
+          bottom: '15mm',
+          left: '13mm',
+          right: '13mm',
+        },
       });
+
+      this.logger.log('PDF generated successfully.');
+
       return Buffer.from(pdf);
-    } catch (error: any) {
-      try {
-        return await this.renderPdfWithChrome(html, puppeteer);
-      } catch (fallbackError: any) {
-        throw new ServiceUnavailableException(
-          `Could not generate the PDF with Puppeteer or Chromium: ${fallbackError?.message || error?.message || 'browser process failed'}`,
-        );
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : String(error);
+
+      this.logger.error(
+        `PDF generation failed: ${message}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+
+      throw new ServiceUnavailableException(
+        `PDF generation failed: ${message}`,
+      );
+    } finally {
+      if (browser) {
+        await browser.close().catch((error: unknown) => {
+          this.logger.warn(
+            `Browser cleanup failed: ${
+              error instanceof Error
+                ? error.message
+                : String(error)
+            }`,
+          );
+        });
       }
-    } finally {
-      await browser?.close();
-      await rm(userDataDir, { recursive: true, force: true }).catch(() => undefined);
     }
   }
 
-  private async renderPdfWithChrome(html: string, puppeteer: PuppeteerClient) {
-    const chrome = await this.findChrome(puppeteer);
-    const tempDirectory = await mkdtemp(join(tmpdir(), 'catering-pdf-'));
-    const htmlPath = join(tempDirectory, 'document.html');
-    const pdfPath = join(tempDirectory, 'document.pdf');
-    try {
-      await writeFile(htmlPath, html, 'utf8');
-      await execFileAsync(chrome, [
-        '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check',
-        '--disable-background-networking', '--no-pdf-header-footer', `--user-data-dir=${join(tempDirectory, 'chrome-profile')}`,
-        `--print-to-pdf=${pdfPath}`, pathToFileURL(htmlPath).href,
-      ], { timeout: 45_000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 });
-      return await readFile(pdfPath);
-    } finally {
-      await rm(tempDirectory, { recursive: true, force: true }).catch(() => undefined);
-    }
-  }
-
-  private async findChrome(puppeteer: PuppeteerClient) {
+  /**
+   * Find a locally installed browser for Windows development.
+   * @sparticuz/chromium only provides the Linux binary used on Vercel.
+   */
+  private findLocalBrowser(): string {
+    const programFiles = process.env.ProgramFiles || 'C:\\Program Files';
+    const programFilesX86 = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+    const localAppData = process.env.LOCALAPPDATA || '';
     const candidates = [
-      await puppeteer.executablePath().catch(() => ''),
-      process.env.CHROME_BIN || process.env.CHROME_PATH || '',
-      ...(process.platform === 'win32'
-        ? [
-            'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-            'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-            'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-            'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-          ]
-        : ['google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge']),
-    ].filter(Boolean);
+      process.env.CHROME_BIN,
+      process.env.CHROME_PATH,
+      join(programFiles, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      join(programFilesX86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      join(programFiles, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+      join(programFilesX86, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+      localAppData && join(localAppData, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      localAppData && join(localAppData, 'Microsoft', 'Edge', 'Application', 'msedge.exe'),
+    ];
+    const executablePath = candidates.find(
+      (candidate): candidate is string => Boolean(candidate && existsSync(candidate)),
+    );
 
-    for (const candidate of candidates) {
-      if (candidate.includes('/') || candidate.includes('\\')) {
-        try {
-          await access(candidate, fsConstants.X_OK);
-          return candidate;
-        } catch {
-          continue;
-        }
-      }
-      for (const directory of (process.env.PATH || '').split(delimiter)) {
-        const candidatePath = join(directory, candidate);
-        if (existsSync(candidatePath)) return candidatePath;
-      }
+    if (!executablePath) {
+      throw new ServiceUnavailableException(
+        'Chrome or Edge was not found. Install a browser or set CHROME_BIN to its executable path.',
+      );
     }
 
-    throw new Error('Chrome or Chromium is unavailable. Install a Puppeteer browser or set CHROME_BIN to its executable path.');
+    return executablePath;
   }
 
-  private validateId(id: string) {
-    if (!/^[a-fA-F0-9]{24}$/.test(id)) throw new NotFoundException('Invalid document ID');
+  /**
+   * Validate MongoDB document ID.
+   */
+  private validateId(id: string): void {
+    if (!/^[a-fA-F0-9]{24}$/.test(id)) {
+      throw new NotFoundException(
+        'Invalid document ID',
+      );
+    }
   }
 
-  private date(value: Date | string | null | undefined) {
-    return value ? new Date(value).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
+  /**
+   * Format date.
+   */
+  private date(
+    value: Date | string | null | undefined,
+  ): string {
+    return value
+      ? new Date(value).toLocaleDateString('en-IN', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+        })
+      : '—';
   }
 
+  /**
+   * Format event date and time.
+   */
   private eventDateTime(value: Date | string) {
     const date = new Date(value);
-    const isLegacyDateOnly = date.getUTCHours() === 0 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0;
+
+    const isLegacyDateOnly =
+      date.getUTCHours() === 0 &&
+      date.getUTCMinutes() === 0 &&
+      date.getUTCSeconds() === 0;
+
     return {
       date: date.toLocaleDateString('en-IN', {
-        year: 'numeric', month: 'short', day: 'numeric',
-        timeZone: isLegacyDateOnly ? 'UTC' : 'Asia/Kolkata',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+
+        timeZone: isLegacyDateOnly
+          ? 'UTC'
+          : 'Asia/Kolkata',
       }),
+
       time: isLegacyDateOnly
         ? '00:00'
-        : date.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }),
+        : date.toLocaleTimeString('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
     };
   }
 
-  private money(value: unknown) {
-    return `₹${Number(value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  /**
+   * Format currency.
+   */
+  private money(value: unknown): string {
+    return `₹${Number(value || 0).toLocaleString(
+      'en-IN',
+      {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      },
+    )}`;
   }
 
-  private safeFilename(type: string, reference: string) {
-    return `${type}-${reference}`.replace(/[^a-zA-Z0-9._-]/g, '-').replace(/-+/g, '-');
+  /**
+   * Generate safe PDF filename.
+   */
+  private safeFilename(
+    type: string,
+    reference: string,
+  ): string {
+    return `${type}-${reference}`
+      .replace(/[^a-zA-Z0-9._-]/g, '-')
+      .replace(/-+/g, '-');
   }
 }
