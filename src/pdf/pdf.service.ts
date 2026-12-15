@@ -11,6 +11,7 @@ import Handlebars from 'handlebars';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -22,17 +23,23 @@ interface PdfRuntime {
   chromium: ChromiumClient;
 }
 
+// Keep native ESM loading while statically resolving packages for Vercel tracing.
 const loadPdfRuntime = new Function(
+  'puppeteerPath',
+  'chromiumPath',
   `
   return Promise.all([
-    import('puppeteer-core'),
-    import('@sparticuz/chromium')
+    import(puppeteerPath),
+    import(chromiumPath)
   ]).then(([puppeteerModule, chromiumModule]) => ({
     puppeteer: puppeteerModule.default,
     chromium: chromiumModule.default
   }));
   `,
-) as () => Promise<PdfRuntime>;
+) as (
+  puppeteerPath: string,
+  chromiumPath: string,
+) => Promise<PdfRuntime>;
 
 @Injectable()
 export class PdfService {
@@ -387,7 +394,14 @@ export class PdfService {
       this.logger.log('Starting PDF generation...');
 
       const { puppeteer, chromium } =
-        await loadPdfRuntime();
+        await loadPdfRuntime(
+          pathToFileURL(
+            require.resolve('puppeteer-core'),
+          ).href,
+          pathToFileURL(
+            require.resolve('@sparticuz/chromium'),
+          ).href,
+        );
 
       if (process.platform === 'win32') {
         const executablePath = this.findLocalBrowser();
