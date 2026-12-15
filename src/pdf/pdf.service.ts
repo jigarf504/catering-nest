@@ -117,8 +117,6 @@ export class PdfService {
         })),
 
         subTotal: this.money(order.subTotal),
-        cgst: this.money(order.cgstAmount),
-        sgst: this.money(order.sgstAmount),
         total: this.money(order.totalAmount),
 
         advance: this.money(order.advanceAmount),

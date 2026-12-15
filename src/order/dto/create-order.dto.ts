@@ -73,16 +73,4 @@ export class CreateOrderDto {
     @ValidateNested({ each: true })
     @Type(() => CreateOrderItemDto)
     items: CreateOrderItemDto[];
-
-    @Type(() => Number)
-    @IsNumber()
-    @Min(0)
-    @IsOptional()
-    cgstRate?: number;
-
-    @Type(() => Number)
-    @IsNumber()
-    @Min(0)
-    @IsOptional()
-    sgstRate?: number;
 }

@@ -41,23 +41,14 @@ export class OrderService {
         return `${prefix}${seq.toString().padStart(4, '0')}`;
     }
 
-    /**
-     * Calculate amounts from items and GST rates.
-     */
-    private calculateAmounts(
-        items: { qty: number; rate: number }[],
-        cgstRate: number,
-        sgstRate: number,
-    ) {
+    private calculateAmounts(items: { qty: number; rate: number }[]) {
         const subTotal = items.reduce(
             (sum, item) => sum + parseFloat((item.qty * item.rate).toFixed(2)),
             0,
         );
-        const cgstAmount = parseFloat(((subTotal * cgstRate) / 100).toFixed(2));
-        const sgstAmount = parseFloat(((subTotal * sgstRate) / 100).toFixed(2));
-        const totalAmount = parseFloat((subTotal + cgstAmount + sgstAmount).toFixed(2));
+        const totalAmount = parseFloat(subTotal.toFixed(2));
 
-        return { subTotal: parseFloat(subTotal.toFixed(2)), cgstAmount, sgstAmount, totalAmount };
+        return { subTotal: totalAmount, totalAmount };
     }
 
     /**
@@ -84,14 +75,7 @@ export class OrderService {
             throw new NotFoundException(`Customer with ID "${dto.customerId}" not found`);
         }
 
-        const cgstRate = dto.cgstRate ?? 0;
-        const sgstRate = dto.sgstRate ?? 0;
-
-        const { subTotal, cgstAmount, sgstAmount, totalAmount } = this.calculateAmounts(
-            dto.items,
-            cgstRate,
-            sgstRate,
-        );
+        const { subTotal, totalAmount } = this.calculateAmounts(dto.items);
 
         const advanceAmount = dto.advanceAmount ?? 0;
         if (advanceAmount > totalAmount) {
@@ -110,10 +94,6 @@ export class OrderService {
                 mobile2: dto.mobile2 ?? customer.mobile_number_2,
                 address: dto.address ?? customer.address,
                 subTotal,
-                cgstRate,
-                sgstRate,
-                cgstAmount,
-                sgstAmount,
                 totalAmount,
                 paidAmount: 0,
                 status: this.resolveStatus(advanceAmount, totalAmount),
@@ -207,10 +187,7 @@ export class OrderService {
         return order;
     }
 
-    /**
-     * Update an order (items, customer, GST).
-     * Recalculates all amounts and rechecks status.
-     */
+    /** Update an order and recalculate totals and status. */
     async update(id: string, dto: UpdateOrderDto) {
         this.validateObjectId(id);
 
@@ -233,9 +210,6 @@ export class OrderService {
             }
         }
 
-        const cgstRate = dto.cgstRate ?? existing.cgstRate;
-        const sgstRate = dto.sgstRate ?? existing.sgstRate;
-
         // If items are provided, replace them
         let items = existing.items;
         if (dto.items && dto.items.length > 0) {
@@ -247,12 +221,10 @@ export class OrderService {
             })) as any;
         }
 
-        const { subTotal, cgstAmount, sgstAmount, totalAmount } = this.calculateAmounts(
+        const { subTotal, totalAmount } = this.calculateAmounts(
             dto.items && dto.items.length > 0
                 ? dto.items.map((i) => ({ qty: i.qty, rate: i.rate }))
                 : existing.items,
-            cgstRate,
-            sgstRate,
         );
 
         const advanceAmount = dto.advanceAmount ?? existing.advanceAmount ?? 0;
@@ -265,10 +237,6 @@ export class OrderService {
         if (dto.customerId && dto.customerId !== existing.customerId)
             changes.push(`Customer: ${existing.customerId} → ${dto.customerId}`);
         if (dto.items) changes.push(`Items updated (${dto.items.length} items)`);
-        if (dto.cgstRate !== undefined && dto.cgstRate !== existing.cgstRate)
-            changes.push(`CGST: ${existing.cgstRate}% → ${dto.cgstRate}%`);
-        if (dto.sgstRate !== undefined && dto.sgstRate !== existing.sgstRate)
-            changes.push(`SGST: ${existing.sgstRate}% → ${dto.sgstRate}%`);
         if (dto.order_date !== undefined && dto.order_date !== existing.order_date?.toISOString().slice(0, 10))
             changes.push(`Date updated to ${dto.order_date}`);
         if (dto.advanceAmount !== undefined && dto.advanceAmount !== existing.advanceAmount)
@@ -285,10 +253,6 @@ export class OrderService {
             mobile2: dto.mobile2 ?? existing.mobile2,
             address: dto.address ?? existing.address,
             subTotal,
-            cgstRate,
-            sgstRate,
-            cgstAmount,
-            sgstAmount,
             totalAmount,
             status,
         };
