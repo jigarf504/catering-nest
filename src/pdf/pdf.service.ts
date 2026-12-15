@@ -5,8 +5,6 @@ import {
   ServiceUnavailableException,
   Logger,
 } from '@nestjs/common';
-import puppeteer from 'puppeteer-core';
-import chromium from '@sparticuz/chromium';
 
 import Handlebars from 'handlebars';
 
@@ -15,6 +13,26 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { PrismaService } from '../prisma/prisma.service';
+
+type PuppeteerClient = typeof import('puppeteer-core')['default'];
+type ChromiumClient = typeof import('@sparticuz/chromium')['default'];
+
+interface PdfRuntime {
+  puppeteer: PuppeteerClient;
+  chromium: ChromiumClient;
+}
+
+const loadPdfRuntime = new Function(
+  `
+  return Promise.all([
+    import('puppeteer-core'),
+    import('@sparticuz/chromium')
+  ]).then(([puppeteerModule, chromiumModule]) => ({
+    puppeteer: puppeteerModule.default,
+    chromium: chromiumModule.default
+  }));
+  `,
+) as () => Promise<PdfRuntime>;
 
 @Injectable()
 export class PdfService {
@@ -361,12 +379,15 @@ export class PdfService {
   private async renderPdf(html: string): Promise<Buffer> {
     let browser:
       | Awaited<
-          ReturnType<typeof puppeteer.launch>
+          ReturnType<PuppeteerClient['launch']>
         >
       | undefined;
 
     try {
       this.logger.log('Starting PDF generation...');
+
+      const { puppeteer, chromium } =
+        await loadPdfRuntime();
 
       if (process.platform === 'win32') {
         const executablePath = this.findLocalBrowser();
