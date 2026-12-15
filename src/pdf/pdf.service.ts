@@ -346,16 +346,47 @@ export class PdfService {
       );
     }
 
-    const [templateSource, styles] = await Promise.all([
+    const [
+      templateSource,
+      styles,
+      gujaratiRegularFont,
+      gujaratiBoldFont,
+    ] = await Promise.all([
       readFile(templatePath, 'utf8'),
       readFile(stylesheetPath, 'utf8'),
+      readFile(
+        require.resolve(
+          '@fontsource/noto-sans-gujarati/files/noto-sans-gujarati-gujarati-400-normal.woff2',
+        ),
+        'base64',
+      ),
+      readFile(
+        require.resolve(
+          '@fontsource/noto-sans-gujarati/files/noto-sans-gujarati-gujarati-700-normal.woff2',
+        ),
+        'base64',
+      ),
     ]);
 
     const template = Handlebars.compile(templateSource);
 
     return template({
       ...data,
-      styles,
+      styles: `
+        @font-face {
+          font-family: "Noto Sans Gujarati";
+          src: url(data:font/woff2;base64,${gujaratiRegularFont}) format("woff2");
+          font-style: normal;
+          font-weight: 400;
+        }
+        @font-face {
+          font-family: "Noto Sans Gujarati";
+          src: url(data:font/woff2;base64,${gujaratiBoldFont}) format("woff2");
+          font-style: normal;
+          font-weight: 700;
+        }
+        ${styles}
+      `,
     });
   }
 

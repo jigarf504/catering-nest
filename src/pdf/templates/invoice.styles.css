@@ -1,6 +1,6 @@
 @page { size: A4; margin: 12mm 13mm 15mm; }
 * { box-sizing: border-box; }
-body { margin: 0; color: #202124; font: 11px/1.45 Arial, "Nirmala UI", sans-serif; }
+body { margin: 0; color: #202124; font: 11px/1.45 Arial, "Noto Sans Gujarati", "Nirmala UI", sans-serif; }
 .letterhead { display: block; width: 100%; height: auto; max-height: 52mm; object-fit: contain; object-position: center; margin: 0 auto 2mm; }
 .header-text { margin: 0 0 7mm; text-align: center; color: #c44936; font-family: "Nirmala UI", "Noto Sans Gujarati", Arial, sans-serif; font-size: 9px; font-weight: 600; }
 .document-title { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid #d5d5d5; padding-bottom: 8px; margin-bottom: 12px; }
