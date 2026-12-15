@@ -2,7 +2,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "src/**/*.js": {
+    "api/**/*.ts": {
       "includeFiles": "node_modules/{puppeteer-core,@sparticuz/chromium}/**/*",
       "maxDuration": 60
     }
