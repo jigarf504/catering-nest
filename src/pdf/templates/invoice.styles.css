@@ -90,3 +90,48 @@ th { background: #f4f4f4; color: #444; font-size: 9px; text-transform: uppercase
   color: #222;
   margin-top: 6px;
 }
+
+/* Compact invoice layout based on the supplied catering quotation reference. */
+body { color: #292929; font: 10px/1.45 Arial, "Noto Sans Gujarati", "Nirmala UI", sans-serif; }
+main { padding-bottom: 3mm; }
+.document-title { align-items: end; border-bottom-color: #d8dce2; padding-bottom: 9px; margin-bottom: 12px; }
+.document-title h1 { font-size: 19px; letter-spacing: .01em; }
+.document-meta { color: #555; font-size: 9px; }
+.document-meta strong { color: #c83219; font-size: 10px; text-transform: uppercase; }
+.document-meta p { margin-top: 3px; }
+.details-grid { display: grid; grid-template-columns: 1.3fr .9fr; gap: 10px; margin-bottom: 14px; }
+.info-card { min-width: 0; border: 1px solid #d8dce2; border-radius: 6px; padding: 9px 11px; }
+.info-card h2 { margin-bottom: 5px; color: #666; font-size: 9px; font-weight: 500; }
+.customer { margin: 0; }
+.customer-name { margin-bottom: 3px; font-size: 12px; font-weight: 700; }
+.customer p { overflow-wrap: anywhere; }
+.customer .address { margin-top: 4px; color: #5d5d5d; white-space: pre-line; }
+.document-card { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 10px; border-color: #e2b9ae; background: #fffaf8; }
+.document-card div { min-width: 0; }
+.document-card span { display: block; margin-bottom: 2px; color: #777; font-size: 8px; }
+.document-card strong { display: block; overflow: hidden; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.document-card .status { color: #c83219; }
+.items-section { margin-top: 3px; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.section-heading h2 { margin: 0; font-size: 11px; }
+.section-heading span { color: #777; font: 9px/1.4 monospace; }
+table { margin: 6px 0 12px; }
+th, td { border-bottom: 1px solid #e2e4e8; padding: 6px 7px; }
+th { background: #fff7f4; color: #b7311b; font-size: 8px; }
+tbody tr:nth-child(even) { background: #fafafa; }
+.line-number { width: 28px; color: #858585; font: 8px/1.4 monospace; }
+.right { white-space: nowrap; }
+.notes-totals { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(185px, .8fr); align-items: start; gap: 12px; margin-top: 12px; }
+.event-notes { min-height: 62px; border: 1px solid #d8dce2; border-radius: 6px; padding: 9px 11px; }
+.event-notes h2 { margin-bottom: 4px; color: #777; font-size: 8px; letter-spacing: .04em; text-transform: uppercase; }
+.event-notes p { white-space: pre-line; overflow-wrap: anywhere; }
+.totals { width: 100%; max-width: none; margin: 0; border: 1px solid #d8dce2; border-radius: 6px; overflow: hidden; }
+.totals td { padding: 6px 8px; }
+.totals .total td { border-top: 1px solid #d8dce2; font-weight: 700; }
+.totals .balance td { border: 0; background: #c83219; color: #fff; font-size: 11px; font-weight: 700; }
+.totals .balance .right { color: #fff; }
+@media (max-width: 600px) {
+  .details-grid, .notes-totals { grid-template-columns: 1fr; }
+  .totals { max-width: none; }
+}
+@media print { .info-card, .event-notes, .totals { break-inside: avoid; } }

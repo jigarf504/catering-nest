@@ -43,20 +43,29 @@
         <h1>{{invoiceNumber}}</h1>
       </div>
       <div class="document-meta"><strong>{{status}}</strong>
-        <p>{{documentDate}}</p>
+        <p>Event date: {{documentDate}}</p>
       </div>
     </div>
-    <section class="customer">
-      <h2>Customer details</h2>
-      <p class="customer-name">{{customerName}}</p>
-      <p>{{customerPhone}}{{#if customerPhone2}} · {{customerPhone2}}{{/if}}</p>
-      <p>{{customerAddress}}</p>
-    </section>
-    <section>
-      <h2>Items</h2>
+    <div class="details-grid">
+      <section class="info-card customer">
+        <h2>Customer details</h2>
+        <p class="customer-name">{{customerName}}</p>
+        <p>{{customerPhone}}{{#if customerPhone2}} · {{customerPhone2}}{{/if}}</p>
+        <p class="address">{{customerAddress}}</p>
+      </section>
+      <section class="info-card document-card">
+        <div><span>Document no.</span><strong>{{invoiceNumber}}</strong></div>
+        <div><span>Event date</span><strong>{{documentDate}}</strong></div>
+        <div><span>Status</span><strong class="status">{{status}}</strong></div>
+        <div><span>Total qty / plates</span><strong>{{totalQty}}</strong></div>
+      </section>
+    </div>
+    <section class="items-section">
+      <div class="section-heading"><h2>Items &amp; catering services</h2><span>{{items.length}} line items</span></div>
       <table>
         <thead>
           <tr>
+            <th class="line-number">#</th>
             <th>Description</th>
             <th class="right">Qty</th>
             <th class="right">Rate</th>
@@ -67,6 +76,7 @@
           {{#if items.length}}
           {{#each items}}
           <tr>
+            <td class="line-number">{{lineNumber}}</td>
             <td>{{description}}</td>
             <td class="right">{{qty}}</td>
             <td class="right">{{rate}}</td>
@@ -75,62 +85,27 @@
           {{/each}}
           {{else}}
           <tr>
-            <td colspan="4" class="empty">No line items</td>
+            <td colspan="5" class="empty">No line items</td>
           </tr>
           {{/if}}
         </tbody>
       </table>
     </section>
-    <table class="totals">
-      <tbody>
-        <tr>
-          <td>Subtotal</td>
-          <td class="right">{{subTotal}}</td>
-        </tr>
-        <tr class="total">
-          <td>Total</td>
-          <td class="right">{{total}}</td>
-        </tr>
-        <tr>
-          <td>Advance</td>
-          <td class="right">{{advance}}</td>
-        </tr>
-        <tr>
-          <td>Paid</td>
-          <td class="right">{{paid}}</td>
-        </tr>
-        <tr class="total">
-          <td>Balance</td>
-          <td class="right">{{balance}}</td>
-        </tr>
-      </tbody>
-    </table>
-    {{#if payments.length}}
-    <section>
-      <h2>Payments</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Method</th>
-            <th>Date</th>
-            <th class="right">Amount</th>
-          </tr>
-        </thead>
-        <tbody>{{#each payments}}<tr>
-            <td>{{mode}}{{#if note}}<div class="muted">{{note}}</div>{{/if}}</td>
-            <td>{{date}}</td>
-            <td class="right">{{amount}}</td>
-          </tr>{{/each}}</tbody>
+    <div class="notes-totals">
+      <section class="event-notes">
+        <h2>Event notes</h2>
+        <p>{{#if notes}}{{notes}}{{else}}—{{/if}}</p>
+      </section>
+      <table class="totals">
+        <tbody>
+          <tr><td>Subtotal</td><td class="right">{{subTotal}}</td></tr>
+          <tr class="total"><td>Total</td><td class="right">{{total}}</td></tr>
+          <tr><td>Advance</td><td class="right">{{advance}}</td></tr>
+          <tr><td>Paid</td><td class="right">{{paid}}</td></tr>
+          <tr class="balance"><td>Balance</td><td class="right">{{balance}}</td></tr>
+        </tbody>
       </table>
-    </section>
-    {{/if}}
-    {{#if history.length}}
-    <section>
-      <h2>History</h2>
-      <ol>{{#each history}}<li><strong>{{action}}</strong> - {{description}} <span class="muted">({{date}})</span></li>
-        {{/each}}</ol>
-    </section>
-    {{/if}}
+    </div>
   </main>
 </body>
 

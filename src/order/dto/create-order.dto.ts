@@ -69,6 +69,11 @@ export class CreateOrderDto {
     @MaxLength(1000)
     address?: string;
 
+    @IsString()
+    @IsOptional()
+    @MaxLength(5000)
+    notes?: string;
+
     @IsArray()
     @ValidateNested({ each: true })
     @Type(() => CreateOrderItemDto)

@@ -58,12 +58,6 @@ export class PdfService {
       include: {
         customer: true,
         items: true,
-        payments: {
-          orderBy: { createdAt: 'asc' },
-        },
-        history: {
-          orderBy: { createdAt: 'asc' },
-        },
       },
     });
 
@@ -109,12 +103,16 @@ export class PdfService {
           order.customer?.address ||
           '',
 
-        items: order.items.map((item) => ({
+        notes: order.notes || '',
+
+        items: order.items.map((item, index) => ({
+          lineNumber: String(index + 1).padStart(2, '0'),
           description: item.description,
           qty: item.qty,
           rate: this.money(item.rate),
           amount: this.money(item.amount),
         })),
+        totalQty: order.items.reduce((sum, item) => sum + Number(item.qty || 0), 0),
 
         subTotal: this.money(order.subTotal),
         total: this.money(order.totalAmount),
@@ -126,18 +124,6 @@ export class PdfService {
           Number(order.totalAmount) - totalPaid,
         ),
 
-        payments: order.payments.map((payment) => ({
-          mode: payment.mode,
-          note: payment.note,
-          date: this.date(payment.createdAt),
-          amount: this.money(payment.amount),
-        })),
-
-        history: order.history.map((entry) => ({
-          action: entry.action.replace(/_/g, ' '),
-          description: entry.description,
-          date: this.date(entry.createdAt),
-        })),
       },
     );
 

@@ -137,6 +137,7 @@ model Order {
   mobile        String?
   mobile2       String?
   address       String?
+  notes         String?
 
   items         OrderItem[]
 
