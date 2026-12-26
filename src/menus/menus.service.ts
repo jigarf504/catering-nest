@@ -10,22 +10,23 @@ export class MenusService {
     constructor(private readonly prisma: PrismaService) {}
 
     async create(dto: CreateMenuDto) {
-        await this.validateReferences(dto.customer_id, dto.order_id ?? undefined, dto.menu_items);
+        const menuItems = dto.menu_items ?? [];
+        await this.validateReferences(dto.customer_id ?? undefined, dto.order_id ?? undefined, menuItems);
         const linked = dto.order_id ? await this.prisma.order.findUnique({ where: { id: dto.order_id }, select: { order_type: true } }) : null;
         const menu_code = await this.nextMenuCode();
         return this.prisma.menu.create({
             data: {
                 menu_code,
-                customer_id: dto.customer_id,
+                customer_id: dto.customer_id ?? null,
                 name: dto.name,
                 mobile: dto.mobile,
                 mobile2: dto.mobile2,
                 address: dto.address,
-                description: dto.description,
+                description: dto.description ?? '',
                 date: new Date(dto.date),
                 status: linked && linked.order_type !== OrderType.quotation ? MenuStatus.IN_PROGRESS : MenuStatus.NEW,
                 order_id: dto.order_id,
-                menu_items: { create: dto.menu_items.map((item) => this.toItem(item)) },
+                menu_items: { create: menuItems.map((item) => this.toItem(item)) },
             },
             include: { menu_items: true },
         });
@@ -138,7 +139,7 @@ export class MenusService {
         this.validateObjectId(id);
         const menu = await this.prisma.menu.findUnique({ where: { id }, include: { menu_items: true } });
         if (!menu) throw new NotFoundException(`Menu "${id}" not found`);
-        const customer = await this.prisma.customer.findUnique({ where: { id: menu.customer_id }, select: { name: true } });
+        const customer = menu.customer_id ? await this.prisma.customer.findUnique({ where: { id: menu.customer_id }, select: { name: true } }) : null;
         const [enriched] = await this.addMenuItemLabels([menu]);
         return { ...enriched, customer };
     }
@@ -148,9 +149,9 @@ export class MenusService {
         const existing = await this.prisma.menu.findUnique({ where: { id } });
         if (!existing) throw new NotFoundException(`Menu "${id}" not found`);
 
-        const customerId = dto.customer_id ?? existing.customer_id;
+        const customerId = dto.customer_id === null ? undefined : dto.customer_id ?? existing.customer_id ?? undefined;
         if (dto.menu_items) await this.validateReferences(customerId, dto.order_id === null ? undefined : dto.order_id ?? existing.order_id ?? undefined, dto.menu_items);
-        else if (dto.customer_id || dto.order_id) await this.validateReferences(customerId, dto.order_id ?? existing.order_id ?? undefined, []);
+        else if (dto.customer_id || dto.order_id) await this.validateReferences(customerId, dto.order_id === null ? undefined : dto.order_id ?? existing.order_id ?? undefined, []);
 
         if (dto.menu_items) await this.prisma.menuItem.deleteMany({ where: { menu_id: id } });
         const linkedId = dto.order_id === null ? undefined : dto.order_id ?? existing.order_id ?? undefined;
@@ -185,11 +186,11 @@ export class MenusService {
     private toItem(item: MenuItemDto) {
         const subcategory_id = item.subcategory_id ?? item.subtegory_id;
         if (!subcategory_id) throw new BadRequestException('A sub-category is required for every menu item');
-        return { category_id: item.category_id, subcategory_id, description: item.description.trim() };
+        return { category_id: item.category_id, subcategory_id, description: item.description?.trim() ?? '' };
     }
 
-    private async validateReferences(customerId: string, orderId: string | undefined, items: MenuItemDto[]) {
-        if (!await this.prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) {
+    private async validateReferences(customerId: string | undefined, orderId: string | undefined, items: MenuItemDto[]) {
+        if (customerId && !await this.prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) {
             throw new NotFoundException(`Customer "${customerId}" not found`);
         }
         if (orderId && !await this.prisma.order.findUnique({ where: { id: orderId }, select: { id: true } })) {
@@ -202,7 +203,6 @@ export class MenusService {
                 where: { id: subcategoryId, category_id: item.category_id }, select: { id: true },
             });
             if (!subcategory) throw new BadRequestException('Each sub-category must belong to its selected category');
-            if (!item.description?.trim()) throw new BadRequestException('Menu item description is required');
         }
     }
 

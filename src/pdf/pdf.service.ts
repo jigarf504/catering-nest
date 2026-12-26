@@ -154,12 +154,12 @@ export class PdfService {
       throw new NotFoundException(`Menu "${id}" not found`);
     }
 
-    const customer = await this.prisma.customer.findUnique({
+    const customer = menu.customer_id ? await this.prisma.customer.findUnique({
       where: { id: menu.customer_id },
       select: {
         name: true,
       },
-    });
+    }) : null;
 
     const categoryIds = [
       ...new Set(

@@ -1,16 +1,19 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsDateString, IsMongoId, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
+import { IsArray, IsDateString, IsMongoId, IsOptional, IsString, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { MenuItemDto } from './menu-item.dto';
 
 export class CreateMenuDto {
+    @IsOptional()
     @IsMongoId()
-    customer_id: string;
+    customer_id?: string | null;
 
     @IsString()
+    @Matches(/\S/)
     @MaxLength(150)
     name: string;
 
     @IsString()
+    @Matches(/\S/)
     @MaxLength(30)
     mobile: string;
 
@@ -20,10 +23,12 @@ export class CreateMenuDto {
     mobile2?: string;
 
     @IsString()
+    @Matches(/\S/)
     @MaxLength(500)
     address: string;
 
     @IsString()
+    @Matches(/\S/)
     @MaxLength(5000)
     description: string;
 
@@ -34,9 +39,9 @@ export class CreateMenuDto {
     @IsMongoId()
     order_id?: string | null;
 
+    @IsOptional()
     @IsArray()
-    @ArrayMinSize(1)
     @ValidateNested({ each: true })
     @Type(() => MenuItemDto)
-    menu_items: MenuItemDto[];
+    menu_items?: MenuItemDto[];
 }

@@ -68,7 +68,7 @@ model CustomerSequence {
 model Menu {
   id          String     @id @default(auto()) @map("_id") @db.ObjectId
   menu_code   String     @unique
-  customer_id String     @db.ObjectId
+  customer_id String?    @db.ObjectId
   name        String
   mobile      String
   mobile2     String?

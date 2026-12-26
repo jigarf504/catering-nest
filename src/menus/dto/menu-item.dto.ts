@@ -13,7 +13,8 @@ export class MenuItemDto {
     @IsMongoId()
     subtegory_id?: string;
 
+    @IsOptional()
     @IsString()
     @MaxLength(5000)
-    description: string;
+    description?: string;
 }
