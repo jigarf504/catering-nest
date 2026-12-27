@@ -43,8 +43,9 @@ export class OrderController {
         @Query('limit') limit?: string,
         @Query('search') search?: string,
         @Query('type') type?: string,
+        @Query('quotation_status') quotationStatus?: string,
     ) {
-        return this.orderService.findAll({ page, limit, search, type });
+        return this.orderService.findAll({ page, limit, search, type, quotationStatus });
     }
 
     /**

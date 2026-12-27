@@ -122,7 +122,7 @@ export class OrderService {
     /**
      * Return all orders (newest first) with items + payments.
      */
-    async findAll(query: { page?: string; limit?: string; search?: string; type?: string } = {}) {
+    async findAll(query: { page?: string; limit?: string; search?: string; type?: string; quotationStatus?: string } = {}) {
         const include = { items: true, payments: true, customer: true };
         if (!query.page && !query.limit && !query.search && !query.type) {
             return this.prisma.order.findMany({ orderBy: { createdAt: 'desc' }, include });
@@ -135,8 +135,18 @@ export class OrderService {
         const safePage = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
         const search = query.search?.trim();
         const where: any = {};
-        if (query.type === 'quotation') where.order_type = query.type;
-        if (query.type === 'order') where.AND = [{ OR: [{ order_type: 'order' }, { order_type: null }] }];
+        const rejected = { history: { some: { action: 'QUOTATION_REJECTED' } } };
+        const notRejected = { history: { none: { action: 'QUOTATION_REJECTED' } } };
+        const today = this.quotationDayStart();
+        if (query.type === 'quotation') {
+            const status = query.quotationStatus ?? 'all';
+            if (!['all', 'pending', 'expired', 'rejected'].includes(status)) throw new BadRequestException('Invalid quotation status filter');
+            if (status === 'rejected') where.AND = [rejected];
+            else if (status === 'expired') where.AND = [{ order_type: 'quotation' }, notRejected, { order_date: { lt: today } }];
+            else if (status === 'pending') where.AND = [{ order_type: 'quotation' }, notRejected, { OR: [{ order_date: null }, { order_date: { isSet: false } }, { order_date: { gte: today } }] }];
+            else where.AND = [{ OR: [{ order_type: 'quotation' }, rejected] }];
+        }
+        if (query.type === 'order') where.AND = [{ OR: [{ order_type: 'order' }, { order_type: null }] }, notRejected];
         if (search) {
             where.OR = [
                 { invoiceNumber: { contains: search, mode: 'insensitive' } },
@@ -160,9 +170,13 @@ export class OrderService {
             orderBy: { createdAt: 'desc' },
             skip: (page - 1) * limit,
             take: limit,
-            include,
+            include: query.type === 'quotation' ? { ...include, history: { where: { action: 'QUOTATION_REJECTED' }, select: { action: true } } } : include,
         });
-        return { data, total, page, limit, totalPages };
+        const rows = query.type === 'quotation' ? data.map((row: any) => {
+            const { history, ...rest } = row;
+            return this.withQuotationStatus(rest, history);
+        }) : data;
+        return { data: rows, total, page, limit, totalPages };
     }
 
     /**
@@ -185,7 +199,21 @@ export class OrderService {
             throw new NotFoundException(`Order with ID "${id}" not found`);
         }
 
-        return order;
+        return this.withQuotationStatus(order, order.history);
+    }
+
+    private quotationDayStart() {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+        }).formatToParts(new Date()).map(({ type, value }) => [type, value]));
+        return new Date(`${parts.year}-${parts.month}-${parts.day}T00:00:00.000Z`);
+    }
+
+    private withQuotationStatus(order: any, history: Array<{ action: string }>) {
+        const rejected = history.some((entry) => entry.action === 'QUOTATION_REJECTED');
+        if (!rejected && order.order_type !== OrderType.quotation) return order;
+        const expired = order.order_date && new Date(order.order_date) < this.quotationDayStart();
+        return { ...order, order_type: OrderType.quotation, quotation_status: rejected ? 'rejected' : expired ? 'expired' : 'pending' };
     }
 
     /** Update an order and recalculate totals and status. */
@@ -301,6 +329,9 @@ export class OrderService {
         if (existing.order_type !== OrderType.quotation) {
             throw new BadRequestException('Only an unconfirmed quotation can be confirmed');
         }
+        const rejected = await this.prisma.orderHistory.findFirst({ where: { order_id: id, action: 'QUOTATION_REJECTED' } });
+        if (rejected) throw new BadRequestException('A rejected quotation cannot be confirmed');
+        if (existing.order_date && existing.order_date < this.quotationDayStart()) throw new BadRequestException('Update the event date before confirming an expired quotation');
 
         const updated = await this.prisma.order.update({
             where: { id },
@@ -323,9 +354,11 @@ export class OrderService {
         this.validateObjectId(id);
         const order = await this.prisma.order.findUnique({ where: { id } });
         if (!order || order.order_type !== OrderType.quotation) throw new BadRequestException('Only a quotation can be rejected');
+        const alreadyRejected = await this.prisma.orderHistory.findFirst({ where: { order_id: id, action: 'QUOTATION_REJECTED' } });
+        if (alreadyRejected) throw new BadRequestException('This quotation has already been rejected');
         await this.prisma.orderHistory.create({ data: { order_id: id, action: 'QUOTATION_REJECTED', description: `Quotation ${order.invoiceNumber} rejected.` } });
         await this.prisma.menu.updateMany({ where: { order_id: id }, data: { status: 'REJECTED' } });
-        return this.prisma.order.update({ where: { id }, data: { order_type: OrderType.order }, include: { customer: true, items: true, payments: true, history: true } });
+        return this.findOne(id);
     }
 
     /**

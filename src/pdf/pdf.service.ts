@@ -246,6 +246,13 @@ export class PdfService {
     }
 
     const menuDateTime = this.eventDateTime(menu.date);
+    const menuCategories = [...grouped.entries()].map(([categoryId, items]) => ({
+      name: categoryNames.get(categoryId) || 'Category',
+      items: items.map((item) => ({
+        name: subcategoryNames.get(item.subcategory_id) || 'Menu item',
+        description: item.description,
+      })),
+    }));
 
     const html = await this.renderTemplate(
       'menu.template.html',
@@ -273,27 +280,7 @@ export class PdfService {
             } ${linkedOrder.invoiceNumber}`
           : '',
 
-        categories: [...grouped.entries()].map(
-          ([categoryId, items]) => ({
-            name:
-              categoryNames.get(categoryId) ||
-              'Category',
-
-            count: items.length,
-
-            itemLabel:
-              items.length === 1 ? 'item' : 'items',
-
-            items: items.map((item) => ({
-              name:
-                subcategoryNames.get(
-                  item.subcategory_id,
-                ) || 'Menu item',
-
-              description: item.description,
-            })),
-          }),
-        ),
+        categories: menuCategories,
 
         terms: terms.map(
           (term) => term.description,
@@ -320,9 +307,7 @@ export class PdfService {
   ): Promise<string> {
     const templatePath = this.findAssetPath(templateName);
 
-    const stylesheetPath = this.findAssetPath(
-      'invoice.styles.css',
-    );
+    const stylesheetPath = this.findAssetPath(templateName === 'menu.template.html' ? 'menu.styles.css' : 'invoice.styles.css');
 
     if (!templatePath || !stylesheetPath) {
       throw new ServiceUnavailableException(

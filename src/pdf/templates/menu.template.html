@@ -1,64 +1,43 @@
 <!doctype html>
 <html lang="gu">
 <head>
-  <meta charset="utf-8" />
+  <meta charset="utf-8">
   <title>{{title}}</title>
   <style>{{{styles}}}</style>
 </head>
 <body>
-  <header class="letterhead-header">
-    <div class="header-top-row">
-      <div class="names-block">
-        <div class="blessings">॥ જય મહાકાળી માં ॥</div>
-        <div>અમૃતલાલ આર. પ્રજાપતિ</div>
-        <div>મધુબેન એ. પ્રજાપતિ</div>
-        <div>મયંક એ. પ્રજાપતિ</div>
+  <section class="menu-sheet">
+    <header class="sheet-header">
+      <div class="brand-line">
+        <div class="blessing">॥ જય મહાકાળી માં ॥</div>
+        <div class="brand">જય ભગવતી કેટરર્સ <span>&amp; લાઈટ ડેકોરેશન</span></div>
+        <div class="contact">મો. 98250 72361<br>મો. 98795 72361</div>
       </div>
-      <div class="phones-block">
-        <div class="blessings">॥ જય ગણેશાય નમઃ ॥</div>
-        <div>M. 98250 72361</div>
-        <div>M. 98795 72361</div>
+      <div class="event-line">
+        <div class="party"><b>પાર્ટીનું નામ :</b> {{menuName}}</div>
+        <div><b>તારીખ :</b> {{menuDate}}</div>
+        <div class="guest-count"><b>સંખ્યા :</b><i></i></div>
+        <div><b>સમય :</b> {{menuTime}}</div>
       </div>
-    </div>
-
-    <h1 class="brand-title">જય ભગવતી કેટરર્સ</h1>
-    <div class="brand-subtitle">&amp; લાઈટ ડેકોરેસન</div>
-
-    <div class="tagline-banner">
-      લગ્ન તેમજ પાર્ટીઓના શુભ પ્રસંગે ડીશ કોન્ટ્રાક્ટ તથા મજુરીથી સ્વાદિષ્ટ રસોઈ બનાવનાર
-    </div>
-
-    <div class="address-box">
-      <div><strong>ઓફિસ:-</strong> ૧૩, રત્નમાલા શોપીંગ સેન્ટર, વિહળ પાર્ક-૧ ની સામે, મહેશ્વરી રોડ, ઓઢવ, અમદાવાદ.</div>
-      <div><strong>ઘર:-</strong> ૬૫, ૬૬, પૂર્ણિમાનગર સોસાયટી, રાજેન્દ્રપાર્ક રોડ, ઓઢવ, અમદાવાદ.</div>
-    </div>
-  </header>
-  <main>
-    <div class="document-title">
-      <div><p class="eyebrow">Menu plan</p><h1>{{menuCode}} - {{menuName}}</h1></div>
-      <div class="document-meta"><strong>{{menuDate}}</strong><p>{{menuTime}}</p></div>
-    </div>
-    <section class="customer">
-      <h2>Event details</h2><p class="customer-name">{{customerName}}</p><p class="muted">{{menuName}}</p>
-      <p>{{mobile}}{{#if mobile2}} · {{mobile2}}{{/if}}</p><p>{{address}}</p>
-      {{#if description}}<p class="menu-description">{{description}}</p>{{/if}}
-      {{#if linkedOrder}}<p class="muted">Linked {{linkedOrder}}</p>{{/if}}
-    </section>
-    {{#if categories.length}}
+      <div class="address-line"><b>એડ્રેસ :</b> {{address}}</div>
+      <div class="contact-line"><b>મોબાઈલ :</b> {{mobile}}{{#if mobile2}} · {{mobile2}}{{/if}} <span>{{menuCode}}</span></div>
+      <div class="menu-detail"><b>મેનુ વિગત :</b> <span>{{description}}</span></div>
+    </header>
+    <table class="menu-grid">
+      <colgroup><col class="name-col"><col class="detail-col"></colgroup>
+      <thead><tr><th>નામ</th><th>વિગત</th></tr></thead>
       {{#each categories}}
-        <section class="category">
-          <h2>{{name}} <span class="muted">({{count}} {{itemLabel}})</span></h2>
-          <table><thead><tr><th>Sub-category</th><th>Menu items</th></tr></thead>
-            <tbody>{{#each items}}<tr><td>{{name}}</td><td style="white-space: pre-line">{{description}}</td></tr>{{/each}}</tbody>
-          </table>
-        </section>
+      <tbody>
+        <tr class="category-heading"><td colspan="2">{{name}}</td></tr>
+        {{#each items}}
+        <tr><td class="item-name">{{name}}</td><td class="item-detail">{{description}}</td></tr>
+        {{/each}}
+      </tbody>
       {{/each}}
-    {{else}}
-      <p class="empty">No menu items</p>
-    {{/if}}
-    {{#if terms.length}}
-      <section><h2>Terms &amp; Conditions</h2><ol>{{#each terms}}<li>{{this}}</li>{{/each}}</ol></section>
-    {{/if}}
-  </main>
+    </table>
+  </section>
+  {{#if terms.length}}
+  <section class="terms"><h2>Terms &amp; Conditions</h2><ol>{{#each terms}}<li>{{this}}</li>{{/each}}</ol></section>
+  {{/if}}
 </body>
 </html>
