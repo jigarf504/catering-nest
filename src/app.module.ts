@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ApiFeedbackInterceptor } from './common/api-feedback.interceptor';
+import { ApiExceptionFilter } from './common/api-exception.filter';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsersModule } from './users/users.module';
@@ -30,6 +32,8 @@ import { PdfModule } from './pdf/pdf.module';
     PdfModule,
   ],
   providers: [
+    { provide: APP_INTERCEPTOR, useClass: ApiFeedbackInterceptor },
+    { provide: APP_FILTER, useClass: ApiExceptionFilter },
     // Global JWT guard — all routes require auth by default
     // Use @Public() decorator to exempt specific routes
     {

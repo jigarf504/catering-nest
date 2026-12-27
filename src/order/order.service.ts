@@ -345,7 +345,8 @@ export class OrderService {
         await this.prisma.orderHistory.deleteMany({ where: { order_id: id } });
         await this.prisma.order.delete({ where: { id } });
 
-        return { message: `Order "${existing.invoiceNumber}" has been deleted` };
+        const label = existing.order_type === OrderType.quotation ? 'Quotation' : 'Order';
+        return { message: `${label} ${existing.invoiceNumber} deleted successfully` };
     }
 
     /**
