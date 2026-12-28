@@ -16,7 +16,7 @@
       <div class="event-line">
         <div class="party"><b>પાર્ટીનું નામ :</b> {{menuName}}</div>
         <div><b>તારીખ :</b> {{menuDate}}</div>
-        <div class="guest-count"><b>સંખ્યા :</b><i></i></div>
+        <!-- <div class="guest-count"><b>સંખ્યા :</b><i></i></div> -->
         <div><b>સમય :</b> {{menuTime}}</div>
       </div>
       <div class="address-line"><b>એડ્રેસ :</b> {{address}}</div>
@@ -24,16 +24,35 @@
       <div class="menu-detail"><b>મેનુ વિગત :</b> <span>{{description}}</span></div>
     </header>
     <table class="menu-grid">
-      <colgroup><col class="name-col"><col class="detail-col"></colgroup>
-      <thead><tr><th>નામ</th><th>વિગત</th></tr></thead>
-      {{#each categories}}
+      <colgroup>
+        <col class="name-col"><col class="detail-col">
+        <col class="name-col"><col class="detail-col">
+      </colgroup>
+      <thead><tr><th>નામ</th><th>વિગત</th><th>નામ</th><th>વિગત</th></tr></thead>
       <tbody>
-        <tr class="category-heading"><td colspan="2">{{name}}</td></tr>
-        {{#each items}}
-        <tr><td class="item-name">{{name}}</td><td class="item-detail">{{description}}</td></tr>
+        {{#each menuRows}}
+        <tr>
+          {{#if left}}
+          {{#if left.heading}}
+          <td colspan="2" class="category-heading">{{left.name}}</td>
+          {{else}}
+          <td class="item-name">{{left.name}}</td><td class="item-detail">{{left.description}}</td>
+          {{/if}}
+          {{else}}
+          <td></td><td></td>
+          {{/if}}
+          {{#if right}}
+            {{#if right.heading}}
+            <td colspan="2" class="category-heading">{{right.name}}</td>
+            {{else}}
+            <td class="item-name">{{right.name}}</td><td class="item-detail">{{right.description}}</td>
+            {{/if}}
+          {{else}}
+          <td></td><td></td>
+          {{/if}}
+        </tr>
         {{/each}}
       </tbody>
-      {{/each}}
     </table>
   </section>
   {{#if terms.length}}

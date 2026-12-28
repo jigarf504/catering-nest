@@ -31,8 +31,8 @@ body {
 .contact-line span { float: right; font-size: 8px; }
 .menu-detail span { white-space: pre-wrap; }
 .menu-grid { width: 100%; table-layout: fixed; border-collapse: collapse; }
-.name-col { width: 30%; }
-.detail-col { width: 70%; }
+.name-col { width: 15%; }
+.detail-col { width: 35%; }
 .menu-grid th, .menu-grid td {
   border: 1px solid #c43b30;
   padding: .55mm .8mm;
@@ -43,9 +43,7 @@ body {
 .menu-grid td { height: 6mm; font-size: 10px; }
 .menu-grid .item-name { font-weight: 700; }
 .menu-grid .item-detail { white-space: pre-wrap; }
-.menu-grid .category-heading td { background: #fff0ec; font-weight: 700; }
-.menu-grid .category-heading { break-after: avoid; }
-.menu-grid .category-heading + tr { break-before: avoid; }
+.menu-grid .category-heading { background: #fff0ec; font-weight: 700; }
 .menu-grid tr { break-inside: avoid; }
 .menu-grid thead { display: table-header-group; }
 .terms { color: #333; margin-top: 4mm; font-size: 9px; }

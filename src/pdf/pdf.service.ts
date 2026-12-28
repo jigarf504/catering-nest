@@ -253,6 +253,22 @@ export class PdfService {
         description: item.description,
       })),
     }));
+    const gridEntries = menuCategories.flatMap((category) => [
+      { name: category.name, description: '', heading: true },
+      ...category.items.map((item) => ({ ...item, heading: false })),
+    ]);
+    let midpoint = Math.ceil(gridEntries.length / 2);
+    if (gridEntries[midpoint - 1]?.heading && midpoint > 1) midpoint--;
+    const leftEntries = gridEntries.slice(0, midpoint);
+    const rightEntries = gridEntries.slice(midpoint);
+    if (rightEntries.length && !rightEntries[0].heading) {
+      const category = leftEntries.slice().reverse().find((entry) => entry.heading);
+      if (category) rightEntries.unshift(category);
+    }
+    const menuRows = Array.from({ length: Math.max(leftEntries.length, rightEntries.length) }, (_, index) => ({
+      left: leftEntries[index] || null,
+      right: rightEntries[index] || null,
+    }));
 
     const html = await this.renderTemplate(
       'menu.template.html',
@@ -280,7 +296,7 @@ export class PdfService {
             } ${linkedOrder.invoiceNumber}`
           : '',
 
-        categories: menuCategories,
+        menuRows,
 
         terms: terms.map(
           (term) => term.description,
