@@ -50,7 +50,7 @@ export class PdfService {
   /**
    * Generate order / quotation PDF.
    */
-  async generateOrderPdf(id: string) {
+  async generateOrderPdf(id: string, hidePrices = false) {
     this.validateId(id);
 
     const order = await this.prisma.order.findUnique({
@@ -76,6 +76,7 @@ export class PdfService {
       'invoice.template.html',
       {
         title,
+        hidePrices,
         invoiceNumber: order.invoiceNumber,
         status: order.status,
 
@@ -133,7 +134,7 @@ export class PdfService {
       filename: `${this.safeFilename(
         isQuotation ? 'quotation' : 'order',
         order.invoiceNumber,
-      )}.pdf`,
+      )}${hidePrices ? '-without-prices' : ''}.pdf`,
     };
   }
 

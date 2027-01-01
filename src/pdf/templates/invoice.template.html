@@ -42,7 +42,7 @@
         <p class="eyebrow">{{title}}</p>
         <h1>{{invoiceNumber}}</h1>
       </div>
-      <div class="document-meta"><strong>{{status}}</strong>
+      <div class="document-meta">{{#unless hidePrices}}<strong>{{status}}</strong>{{/unless}}
         <p>Event date: {{documentDate}}</p>
       </div>
     </div>
@@ -56,7 +56,7 @@
       <section class="info-card document-card">
         <div><span>Document no.</span><strong>{{invoiceNumber}}</strong></div>
         <div><span>Event date</span><strong>{{documentDate}}</strong></div>
-        <div><span>Status</span><strong class="status">{{status}}</strong></div>
+        {{#unless hidePrices}}<div><span>Status</span><strong class="status">{{status}}</strong></div>{{/unless}}
         <div><span>Total qty / plates</span><strong>{{totalQty}}</strong></div>
       </section>
     </div>
@@ -68,8 +68,10 @@
             <th class="line-number">#</th>
             <th>Description</th>
             <th class="right">Qty</th>
+            {{#unless hidePrices}}
             <th class="right">Rate</th>
             <th class="right">Amount</th>
+            {{/unless}}
           </tr>
         </thead>
         <tbody>
@@ -79,23 +81,26 @@
             <td class="line-number">{{lineNumber}}</td>
             <td>{{description}}</td>
             <td class="right">{{qty}}</td>
+            {{#unless ../hidePrices}}
             <td class="right">{{rate}}</td>
             <td class="right">{{amount}}</td>
+            {{/unless}}
           </tr>
           {{/each}}
           {{else}}
           <tr>
-            <td colspan="5" class="empty">No line items</td>
+            <td colspan="{{#if hidePrices}}3{{else}}5{{/if}}" class="empty">No line items</td>
           </tr>
           {{/if}}
         </tbody>
       </table>
     </section>
-    <div class="notes-totals">
+    <div class="notes-totals{{#if hidePrices}} no-prices{{/if}}">
       <section class="event-notes">
         <h2>Event notes</h2>
         <p>{{#if notes}}{{notes}}{{else}}—{{/if}}</p>
       </section>
+      {{#unless hidePrices}}
       <table class="totals">
         <tbody>
           <tr><td>Subtotal</td><td class="right">{{subTotal}}</td></tr>
@@ -105,6 +110,7 @@
           <tr class="balance"><td>Balance</td><td class="right">{{balance}}</td></tr>
         </tbody>
       </table>
+      {{/unless}}
     </div>
   </main>
 </body>

@@ -122,6 +122,7 @@ tbody tr:nth-child(even) { background: #fafafa; }
 .line-number { width: 28px; color: #858585; font: 8px/1.4 monospace; }
 .right { white-space: nowrap; }
 .notes-totals { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(185px, .8fr); align-items: start; gap: 12px; margin-top: 12px; }
+.notes-totals.no-prices { grid-template-columns: 1fr; }
 .event-notes { min-height: 62px; border: 1px solid #d8dce2; border-radius: 6px; padding: 9px 11px; }
 .event-notes h2 { margin-bottom: 4px; color: #777; font-size: 8px; letter-spacing: .04em; text-transform: uppercase; }
 .event-notes p { white-space: pre-line; overflow-wrap: anywhere; }
