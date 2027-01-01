@@ -53,12 +53,6 @@
         <p>{{customerPhone}}{{#if customerPhone2}} · {{customerPhone2}}{{/if}}</p>
         <p class="address">{{customerAddress}}</p>
       </section>
-      <section class="info-card document-card">
-        <div><span>Document no.</span><strong>{{invoiceNumber}}</strong></div>
-        <div><span>Event date</span><strong>{{documentDate}}</strong></div>
-        {{#unless hidePrices}}<div><span>Status</span><strong class="status">{{status}}</strong></div>{{/unless}}
-        <div><span>Total qty / plates</span><strong>{{totalQty}}</strong></div>
-      </section>
     </div>
     <section class="items-section">
       <div class="section-heading"><h2>Items &amp; catering services</h2><span>{{items.length}} line items</span></div>

@@ -99,18 +99,13 @@ main { padding-bottom: 3mm; }
 .document-meta { color: #555; font-size: 9px; }
 .document-meta strong { color: #c83219; font-size: 10px; text-transform: uppercase; }
 .document-meta p { margin-top: 3px; }
-.details-grid { display: grid; grid-template-columns: 1.3fr .9fr; gap: 10px; margin-bottom: 14px; }
+.details-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 14px; }
 .info-card { min-width: 0; border: 1px solid #d8dce2; border-radius: 6px; padding: 9px 11px; }
 .info-card h2 { margin-bottom: 5px; color: #666; font-size: 9px; font-weight: 500; }
 .customer { margin: 0; }
 .customer-name { margin-bottom: 3px; font-size: 12px; font-weight: 700; }
 .customer p { overflow-wrap: anywhere; }
 .customer .address { margin-top: 4px; color: #5d5d5d; white-space: pre-line; }
-.document-card { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 10px; border-color: #e2b9ae; background: #fffaf8; }
-.document-card div { min-width: 0; }
-.document-card span { display: block; margin-bottom: 2px; color: #777; font-size: 8px; }
-.document-card strong { display: block; overflow: hidden; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
-.document-card .status { color: #c83219; }
 .items-section { margin-top: 3px; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .section-heading h2 { margin: 0; font-size: 11px; }
